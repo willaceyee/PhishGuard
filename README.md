@@ -17,6 +17,11 @@ The project includes a Flask API, a React/Vite frontend, PostgreSQL-ready data m
 7. Machine learning phishing detection
 8. SHAP-based explanation
 9. Analytics dashboard
+10. Getting started guide with simulation steps, URL detection help and delivery troubleshooting
+
+After signing in, open **Getting started** in the main navigation for the beginner
+guide. It explains what to enter, what to expect and how to move to each workspace
+section. Opening the guide does not send messages or change records.
 
 ## Technology stack
 

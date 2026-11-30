@@ -35,6 +35,45 @@
   -webkit-font-smoothing: antialiased;
 }
 * { box-sizing: border-box; }
+/* Beginner guide follows the existing workspace palette and controls. */
+.guide-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+.guide-contents { position: sticky; top: 85px; display: grid; gap: .3rem; border-left: 2px solid var(--border); padding-left: 1rem; }
+.guide-contents strong { margin-bottom: .5rem; font-size: .9rem; }
+.guide-contents a { padding: .45rem 0; color: var(--text-2); text-decoration: none; font-size: .88rem; }
+.guide-contents a:hover { color: var(--accent-text); text-decoration: underline; }
+.guide-body { max-width: 860px; min-width: 0; }
+.guide-section { scroll-margin-top: 90px; padding-bottom: 2rem; margin-bottom: 2rem; border-bottom: 1px solid var(--border); }
+.guide-section h2 { margin-bottom: 1rem; font-size: 1.3rem; }
+.guide-section h3 { font-size: 1.05rem; margin-bottom: .6rem; }
+.guide-section p, .guide-section dd, .guide-recipient-flow li { color: var(--text-2); line-height: 1.75; }
+.guide-section p + p { margin-top: .8rem; }
+.guide-section strong { color: var(--text); }
+.guide-note { margin-top: 1.2rem; padding: 1rem 1.2rem; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.guide-note p { margin-top: .35rem; }
+.guide-steps { margin: 1.5rem 0 0; padding-left: 2rem; }
+.guide-steps > li { padding: 0 0 1.8rem .7rem; }
+.guide-steps > li:last-child { padding-bottom: 0; }
+.guide-steps > li::marker { color: var(--accent-text); font-size: 1.2rem; font-weight: 700; }
+.guide-outcome { border-left: 2px solid var(--border-strong); padding-left: .8rem; }
+.guide-steps button { margin-top: .9rem; }
+.guide-recipient-flow { padding-left: 1.3rem; }
+.guide-recipient-flow li { padding-left: .3rem; margin: .7rem 0; }
+.guide-definitions { margin: 1.2rem 0; }
+.guide-definitions > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 1rem; padding: .9rem 0; border-bottom: 1px solid var(--border); }
+.guide-definitions dt { font-weight: 650; }
+.guide-definitions dd { margin: 0; }
+.guide-section details { border-top: 1px solid var(--border); padding: 1rem 0; }
+.guide-section summary { cursor: pointer; font-weight: 600; line-height: 1.6; }
+.guide-section details p { padding-top: .8rem; }
+@media (max-width: 900px) {
+  .guide-layout { grid-template-columns: 1fr; gap: 1.5rem; }
+  .guide-contents { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guide-contents strong { grid-column: 1 / -1; }
+}
+@media (max-width: 540px) {
+  .guide-definitions > div { grid-template-columns: 1fr; gap: .3rem; }
+  .guide-section { scroll-margin-top: 120px; }
+}
 body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--bg); color: var(--text); }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }

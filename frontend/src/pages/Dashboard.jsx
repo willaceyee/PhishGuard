@@ -7,6 +7,7 @@ import Overview from './Overview.jsx'
 import SendingProfiles from './SendingProfiles.jsx'
 import Templates from './Templates.jsx'
 import Users from './Users.jsx'
+import GettingStarted from './GettingStarted.jsx'
 
 const pages = [
   ['overview', 'Overview', 'overview'],
@@ -15,6 +16,7 @@ const pages = [
   ['campaigns', 'Campaigns', 'campaigns'],
   ['detection', 'Detection', 'detection'],
   ['sendingProfiles', 'Sending profiles', 'mail'],
+  ['gettingStarted', 'Getting started', 'training'],
 ]
 
 function initials(name) {
@@ -80,6 +82,7 @@ export default function Dashboard({ admin, data, error, loading, loadedAt, onLog
         {activePage === 'campaigns' && <Campaigns token={token} onDataChange={onRefresh} />}
         {activePage === 'detection' && <Detection token={token} />}
         {activePage === 'sendingProfiles' && <SendingProfiles token={token} />}
+        {activePage === 'gettingStarted' && <GettingStarted onNavigate={navigate} />}
       </main>
     </div>
   )
