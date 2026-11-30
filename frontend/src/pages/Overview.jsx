@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Icon from '../components/Icon.jsx'
+import WorkflowMap from '../components/WorkflowMap.jsx'
 import { getCampaignQuizResults } from '../services/api.js'
 
 const BANDS = [
@@ -222,7 +223,7 @@ function CoachingPriorities({ users, method }) {
   )
 }
 
-export default function Overview({ data, error, loading, loadedAt, onRefresh, token }) {
+export default function Overview({ data, error, loading, loadedAt, onNavigate, onRefresh, token }) {
   const summary = data?.summary
   const people = data?.user_risks.length ?? 0
   const quizResponses = data?.campaigns.reduce((total, campaign) => total + campaign.quiz_responses, 0) ?? 0
@@ -252,6 +253,7 @@ export default function Overview({ data, error, loading, loadedAt, onRefresh, to
           <CoachingPriorities users={data.user_risks} method={data.risk_method} />
         </div>
       </>}
+      <WorkflowMap onNavigate={onNavigate} />
     </section>
   )
 }
