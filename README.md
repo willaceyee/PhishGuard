@@ -17,6 +17,12 @@ The project includes a Flask API, a React/Vite frontend, PostgreSQL-ready data m
 7. Machine learning phishing detection
 8. SHAP-based explanation
 9. Analytics dashboard
+10. Workflow map on the overview page
+
+The overview page ends with **How PhishGuard works**, a step-by-step map of the
+administrator, recipient and URL detection workflows. Selecting a step explains what to
+do and what happens next; its button only opens the related page and never sends email or
+changes records. The map can be hidden and remembers that choice in the browser.
 
 ## Technology stack
 

@@ -74,7 +74,7 @@ export default function Dashboard({ admin, data, error, loading, loadedAt, onLog
         <AccountMenu admin={admin} onLogout={onLogout} />
       </header>
       <main className="app-main" id="main-content" ref={main} tabIndex={-1}>
-        {activePage === 'overview' && <Overview data={data} error={error} loading={loading} loadedAt={loadedAt} onRefresh={onRefresh} token={token} />}
+        {activePage === 'overview' && <Overview data={data} error={error} loading={loading} loadedAt={loadedAt} onNavigate={navigate} onRefresh={onRefresh} token={token} />}
         {activePage === 'users' && <Users token={token} onDataChange={onRefresh} />}
         {activePage === 'templates' && <Templates token={token} />}
         {activePage === 'campaigns' && <Campaigns token={token} onDataChange={onRefresh} />}
