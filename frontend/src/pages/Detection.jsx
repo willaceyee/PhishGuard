@@ -51,7 +51,7 @@ function UrlDetection({ token }) {
             <span className={`factor-impact ${raises ? 'impact-risk' : 'impact-safe'}`}>{signed(factor.impact)}<br /><small>{factor.direction}</small></span>
           </article>
         })}</div>}
-        <p className="method-note">This result is decision support, not proof that a URL is malicious. The current development model was trained on synthetic pipeline data and requires real-world validation.</p>
+        <p className="method-note">This result is decision support, not proof that a URL is malicious or safe. The default model is a Random Forest trained on verified PhishTank phishing URLs and legitimate URLs from an external archive and Tranco homepages. In its final untouched test (1,000 phishing and 1,000 legitimate URLs, November 2026) it was 83.35% accurate: it missed 225 phishing URLs and flagged 108 legitimate pages. Those figures come from a balanced test of official websites and may differ in everyday use.</p>
       </section>
     </div>}
   </>
