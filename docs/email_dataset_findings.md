@@ -18,7 +18,7 @@ primary pages).
 | Licence | README.txt and LICENSE.txt: **CC BY 4.0** (attribution required; derivatives and commercial use allowed) |
 | Downloaded | 1 December 2026, 13:28–13:29 UTC, into the Git-ignored folder `ml_model/data/external/email/nazario/` |
 | Excluded on purpose | `private-phishing4.mbox`. No terms are stated for it, and the "private" prefix is unexplained. |
-| Not usable locally | `phishing3.mbox` (2007, 20,067,215 bytes). It downloaded twice, but Windows then denied read access, which matches antivirus quarantine. It was not hashed or read, and the protection was not bypassed. |
+| Excluded: removed by Microsoft Defender | `phishing3.mbox` (server Last-Modified 2007-08-07, 20,067,215 bytes). See "Exclusion record" below. |
 | Collection notes (README) | One person's inbox, so "representative", not exhaustive. Hand-classified, so it may contain errors. Earlier mailboxes are anonymised (destination IPs and domains) and later ones are not. Malware is not intended to be present. |
 | Local evidence | `SHA256SUMS`, one `*.headers` file per download (server `Last-Modified`), and download start and finish times |
 
@@ -41,6 +41,26 @@ primary pages).
 | phishing-2023 | 2024-01-01 | `5007f1c1dc91b15e93e988afa3a1cf402e15c88f765d3057be8bfec50dae1fe8` |
 | phishing-2024 | 2025-01-05 | `60afa40a2757170093a2bde31ec9cda4e54d33992203ce04bfbbc86d2e5e5b99` |
 | phishing-2025 | 2026-02-19 | `f1fa7e0fe35c9a16f36d9aa20ade7e1d3908d1d0c1d917b8c53c8aa799ec1c8f` |
+
+### Exclusion record: `phishing3.mbox`
+
+| Observation (1 December 2026) | Evidence |
+| --- | --- |
+| The first download (21:28 local time) completed with HTTP 200, but the file was missing from disk afterwards. | curl response headers saved. A directory listing taken afterwards showed no file. |
+| The second download (21:29) completed, and the file was present at 20,067,215 bytes. | Directory listing |
+| A read for hashing failed with "Permission denied". | `sha256sum` error |
+| Later, the file no longer existed. | `Get-Item` returned "path does not exist". |
+| Microsoft Defender detection history (`Get-MpThreatDetection`) lists three detections of this exact path, at 21:28:42, 21:29:41 and 21:29:50, each with `ActionSuccess: True`. | Read-only PowerShell query |
+| The threat ID resolves (`Get-MpThreat`) to `PWS:HTML/Bankfraud` (severity 5), which is now inactive. | Read-only PowerShell query |
+
+**Conclusion.** Defender detected the file as an HTML banking-fraud (password-stealing)
+page and took a successful action on it. Defender's detection record does not say
+whether that action was quarantine or deletion, so this document does not claim
+either.
+
+- The file was never hashed or parsed, and is not part of any analysis.
+- No antivirus setting was changed and no exclusion was added.
+- It stays excluded.
 
 ### Measured header availability
 
@@ -163,6 +183,54 @@ In every option:
 2. **For C1:** may I download the Champa Zenodo CSVs (CC BY 4.0, 11 files, about
    449 MB in total, or only the smaller relevant files) into the ignored data folder
    to confirm their columns, labels and dates?
-3. **`phishing3.mbox`:** your antivirus appears to have quarantined it. Should it stay
+3. **`phishing3.mbox`:** decided on 1 December 2026: it stays excluded (see the exclusion record). Original question: should it stay
    excluded? (Recommended. Phishing coverage for 2005–2006 already exists, and the
    time split will rely on 2015–2025.)
+
+## 5. C1 feasibility investigation: interim results (1 December 2026)
+
+No model has been trained.
+
+**Columns.** These come from partial reads of all 11 Champa files.
+
+- No file contains raw headers. Reply-To, Return-Path, Received,
+  Authentication-Results and DKIM are absent everywhere.
+- The maximum is `sender, receiver, date, subject, body, urls, label`.
+- `Enron.csv` and `Ling.csv` have only `subject, body, label`.
+
+**Downloaded in full, with MD5 matching Zenodo.**
+
+- `Nazario_5.csv`: 3,065 rows (1,500 legitimate, 1,565 phishing).
+- `SpamAssasin.csv`: 5,809 rows (4,091 ham, 1,718 spam). Its label 1 means
+  **spam**, not phishing.
+
+**Measured confounding in `Nazario_5.csv`**
+
+| Measure | Legitimate (label 0) | Phishing (label 1) |
+| --- | --- | --- |
+| Date-header years | 1992–2008, median 2002. Exactly 300 rows each from 2001, 2002, 2007 and 2008, which looks like stratified sampling from older corpora. | 2015–2022, median 2018 |
+| Most common receiver domain | blank (191), `cse.psu.edu` (142) | `monkey.org` (1,028 of 1,565; the corpus owner) |
+| Quoted reply lines / mailing-list subject tags | 33.7% / 17.4% | 0.1% / 2.6% |
+| Rows containing `http` | 49.6% | 12.4% |
+
+- **The years do not overlap at all.** Any date-related signal, and probably the
+  writing style, separates the classes by decade.
+- The legitimate side is dominated by mailing-list and reply threads. The phishing
+  side is one person's inbox.
+- **Duplicates:** 78 rows in 37 exact-duplicate body groups, none with conflicting
+  labels. 348 rows share their subject and sender domain with another row.
+- **Not verified:** how the `_5` files were built (where the legitimate rows came
+  from). Both Champa papers redirect away from their PDFs.
+
+**Interim conclusion.** `Nazario_5` cannot support an honest phishing-vs-legitimate
+evaluation as packaged, because class equals era equals collection.
+`SpamAssasin.csv` is ham vs spam from 2002, which is the wrong task and the wrong era.
+Any C1 model on these files would be a **content-based** model with severe
+class/source confounding. It would not fulfil the CP1 email-header requirement.
+
+**Still to do before any decision**
+
+- a source-probe diagnostic
+- thread and near-duplicate grouping
+- checking the remaining Champa files for a legitimate class that overlaps
+  2015–2022
