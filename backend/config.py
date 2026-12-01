@@ -33,6 +33,19 @@ class Config:
     MAX_CAMPAIGN_RECIPIENTS = int(os.getenv("MAX_CAMPAIGN_RECIPIENTS", "25"))
     MAX_EMAILS_PER_HOUR = int(os.getenv("MAX_EMAILS_PER_HOUR", "50"))
     SENDING_PROFILE_ENCRYPTION_KEY = os.getenv("SENDING_PROFILE_ENCRYPTION_KEY", "")
+    EMAIL_INSPECTION_MAX_BYTES = int(os.getenv("EMAIL_INSPECTION_MAX_BYTES", "1000000"))
+    EMAIL_INSPECTION_MAX_PARTS = 100
+    EMAIL_INSPECTION_MAX_TEXT_CHARS = 200_000
+    EMAIL_INSPECTION_MAX_HEADERS = 300
+    EMAIL_INSPECTION_MAX_LINKS_COLLECTED = 500
+    EMAIL_INSPECTION_MAX_LINKS_ANALYSED = 25
+    # Authentication-Results from these receiving servers are labelled "reported by
+    # your mail server" (still not verified by PhishGuard). Empty: every result is a claim.
+    EMAIL_TRUSTED_AUTHSERV_IDS = tuple(
+        value.strip().lower()
+        for value in os.getenv("EMAIL_TRUSTED_AUTHSERV_IDS", "").split(",")
+        if value.strip()
+    )
     GMAIL_MAX_CAMPAIGN_RECIPIENTS = 10
     GMAIL_MAX_EMAILS_PER_HOUR = 20
 

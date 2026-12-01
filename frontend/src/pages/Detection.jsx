@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import EmailInspection from '../components/EmailInspection.jsx'
+import Icon from '../components/Icon.jsx'
 import { predictUrl } from '../services/api.js'
 
 const asPercent = (value) => `${Math.round(value * 100)}%`
 const signed = (value) => `${value > 0 ? '+' : ''}${value.toFixed(3)}`
 
-export default function Detection({ token }) {
+function UrlDetection({ token }) {
   const [url, setUrl] = useState('')
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
@@ -19,8 +21,7 @@ export default function Detection({ token }) {
   const largestImpact = Math.max(...factors.map((factor) => Math.abs(factor.impact)), 0.000001)
   const threshold = result?.threshold ?? 0.5
 
-  return <section className="workspace-page detection-page">
-    <div className="page-heading"><div><h1>URL detection</h1><p>Analyze URL text offline. PhishGuard does not visit, resolve, or download from the destination.</p></div><span className="count-pill">Random Forest + SHAP</span></div>
+  return <>
     <form className="detection-form" onSubmit={submit}><label htmlFor="detection-url">URL to analyze</label><div><input id="detection-url" type="text" placeholder="https://example.com/account" value={url} onChange={(event) => setUrl(event.target.value)} required /><button className="primary-button" disabled={loading}>{loading ? 'Analyzing…' : 'Analyze URL'}</button></div></form>
     {error && <div className="dashboard-error" role="alert">{error}</div>}
     {loading && <p className="loading-state" role="status">Analyzing URL features…</p>}
@@ -53,5 +54,39 @@ export default function Detection({ token }) {
         <p className="method-note">This result is decision support, not proof that a URL is malicious. The current development model was trained on synthetic pipeline data and requires real-world validation.</p>
       </section>
     </div>}
+  </>
+}
+
+const MODES = [
+  { id: 'url', tab: 'URL', icon: 'detection', title: 'URL detection', pill: 'Random Forest + SHAP',
+    intro: 'Analyze URL text offline. PhishGuard does not visit, resolve, or download from the destination.' },
+  { id: 'email', tab: 'Email', icon: 'mail', title: 'Email inspection', pill: 'Partial implementation',
+    intro: 'Inspect a raw email offline. Sender details, warning signs and links are checked; nothing is visited, opened or saved.' },
+]
+
+export default function Detection({ token }) {
+  const [mode, setMode] = useState('url')
+  const tabs = useRef([])
+  const active = MODES.find((item) => item.id === mode)
+
+  const onKeyDown = (event) => {
+    const index = MODES.findIndex((item) => item.id === mode)
+    const next = { ArrowRight: (index + 1) % MODES.length, ArrowLeft: (index - 1 + MODES.length) % MODES.length, Home: 0, End: MODES.length - 1 }[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    setMode(MODES[next].id)
+    tabs.current[next]?.focus()
+  }
+
+  return <section className="workspace-page detection-page">
+    <div className="page-heading"><div><h1>{active.title}</h1><p>{active.intro}</p></div><span className={`count-pill ${mode === 'email' ? 'email-partial-pill' : ''}`}>{active.pill}</span></div>
+    <div className="detection-modes" role="tablist" aria-label="What to check">
+      {MODES.map((item, index) => <button key={item.id} ref={(node) => { tabs.current[index] = node }} type="button" role="tab" id={`detection-tab-${item.id}`}
+        aria-selected={mode === item.id} aria-controls={`detection-panel-${item.id}`} tabIndex={mode === item.id ? 0 : -1}
+        onClick={() => setMode(item.id)} onKeyDown={onKeyDown}><Icon name={item.icon} size={16} />{item.tab}</button>)}
+    </div>
+    {MODES.map((item) => <div key={item.id} role="tabpanel" id={`detection-panel-${item.id}`} aria-labelledby={`detection-tab-${item.id}`} hidden={mode !== item.id}>
+      {item.id === 'url' ? <UrlDetection token={token} /> : <EmailInspection token={token} />}
+    </div>)}
   </section>
 }
