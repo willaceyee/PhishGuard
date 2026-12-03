@@ -105,7 +105,7 @@ export default function WorkflowMap({ onNavigate, progress }) {
   const detail = <StepDetail workflow={workflow} index={stepIndex} onNavigate={onNavigate} onMove={(index) => selectStep(index)} />
 
   return (
-    <section className={`workflow-map ${hidden ? 'is-hidden' : ''}`} aria-labelledby="workflow-heading">
+    <section className={`workflow-map ${hidden ? 'is-hidden' : ''}`} id="workflow-guide" tabIndex={-1} aria-labelledby="workflow-heading">
       <div className="workflow-head">
         <div className="workflow-title">
           <h2 id="workflow-heading">How PhishGuard works</h2>

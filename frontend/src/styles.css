@@ -120,7 +120,7 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
 .status-text { text-transform: capitalize; }
 
 /* KPI row */
-.kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .9rem; margin-bottom: .9rem; }
+.kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
 .kpi { display: flex; align-items: flex-start; gap: .9rem; padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .kpi-icon { display: grid; place-items: center; padding-top: .2rem; color: var(--accent-text); }
 .kpi h2 { color: var(--text-2); font-size: .9rem; font-weight: 600; }
@@ -129,7 +129,12 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
 .kpi-scope { margin-top: .25rem; color: var(--muted); font-size: .82rem; line-height: 1.4; }
 
 /* Overview grid */
-.overview-grid { display: grid; grid-template-columns: minmax(250px, 1fr) minmax(0, 2.1fr) minmax(280px, 1.4fr); grid-template-areas: "risk outcomes coaching"; gap: .9rem; align-items: stretch; }
+/* Major overview sections share one rhythm: 28px apart on desktop, 20px on phones. */
+.overview-page { display: grid; gap: 1.75rem; }
+.overview-page > * { min-width: 0; margin-top: 0; margin-bottom: 0; }
+.guide-link { display: inline-block; margin-top: .35rem; color: var(--accent-text); font-size: .9rem; }
+/* Panels keep their own height, so a long coaching list never stretches the chart. */
+.overview-grid { display: grid; grid-template-columns: minmax(250px, 1fr) minmax(0, 2.1fr) minmax(280px, 1.4fr); grid-template-areas: "risk outcomes coaching"; gap: 1.5rem; align-items: start; }
 .risk-panel { grid-area: risk; }
 .outcomes-panel { grid-area: outcomes; display: flex; flex-direction: column; }
 .coaching-panel { grid-area: coaching; }
@@ -158,10 +163,10 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
 .campaign-select { display: grid; gap: .25rem; min-width: 200px; max-width: 280px; }
 .campaign-select label { font-size: .78rem; }
 .campaign-select select { padding: .4rem .6rem; font-size: .88rem; }
-.bar-chart { flex: 1; display: grid; align-content: space-evenly; gap: 1.1rem; min-height: 260px; margin: .2rem 0 0; }
+.bar-chart { display: grid; align-content: start; gap: .85rem; margin: .2rem 0 0; }
 .bar-row { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr) 2.6rem; align-items: center; gap: .9rem; }
 .bar-label { color: var(--text); font-size: .98rem; line-height: 1.25; }
-.bar-track { position: relative; height: 36px; border-left: 1px solid var(--border-strong); }
+.bar-track { position: relative; height: 30px; border-left: 1px solid var(--border-strong); }
 .bar-gridline { position: absolute; top: -7px; bottom: -7px; width: 1px; background: #1f2d46; }
 .bar-fill { position: absolute; left: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: flex-end; min-width: 4px; border-radius: 0 4px 4px 0; }
 .bar-assigned { background: var(--neutral); }
@@ -180,7 +185,7 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
 .outside-rates { margin-top: .9rem; padding: .7rem .9rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg); }
 .outside-rates h3 { display: flex; align-items: center; gap: .4rem; margin: 0 0 .3rem; font-size: .92rem; }
 .outside-rates ul { margin: 0; padding-left: 1.4rem; color: var(--text-2); font-size: .88rem; }
-.quiz-strip { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1.2rem; margin-top: auto; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.quiz-strip { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1.2rem; margin-top: 1rem; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 .outcomes-panel .bar-chart + .chart-note + .quiz-strip, .outcomes-panel .empty-state + .quiz-strip { margin-top: 1rem; }
 .quiz-strip-label { display: flex; align-items: center; gap: .65rem; padding-right: 1.2rem; border-right: 1px solid var(--border-strong); color: var(--accent-text); }
 .quiz-strip-label h3 { color: var(--text); font-size: 1rem; }
@@ -348,8 +353,7 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
 /* Responsive */
 @media (max-width: 1360px) {
   .nav-item { padding: .5rem .6rem; }
-  .overview-grid { grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); grid-template-areas: "outcomes coaching" "outcomes risk"; align-items: start; }
-  .bar-chart { flex: none; align-content: start; min-height: 0; }
+  .overview-grid { grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); grid-template-areas: "outcomes coaching" "outcomes risk"; }
 }
 @media (max-width: 1180px) {
   .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -372,10 +376,12 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
   .login-panel { border-right: 0; }
 }
 @media (max-width: 640px) {
+  .overview-page { gap: 1.25rem; }
+  .overview-grid, .kpi-grid { gap: .75rem; }
   .app-main { padding: 1rem 1rem 2.5rem; }
   .page-heading { flex-direction: column; align-items: flex-start; gap: .75rem; }
   .page-heading h1, .page-heading h2 { font-size: 1.45rem; }
-  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
   .kpi:first-child { grid-column: 1 / -1; }
   .kpi { gap: .6rem; padding: .8rem .85rem; }
   .kpi-icon .icon { width: 20px; height: 20px; }
@@ -400,7 +406,7 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
 @media (forced-colors: active) { .bar-fill, .score-fill, .swatch, .risk-badge, .probability-fill, .factor-bar span { forced-color-adjust: none; } }
 
 /* Workflow map: a self-contained guide below the overview analytics. */
-.workflow-map { margin-top: .9rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.workflow-map { scroll-margin-top: 76px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .workflow-head { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); }
 .workflow-map.is-hidden .workflow-head { border-bottom: 0; }
 .workflow-title { flex: 1; min-width: 0; }
