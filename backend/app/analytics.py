@@ -11,7 +11,8 @@ analytics = Blueprint("analytics", __name__, url_prefix="/api/dashboard")
 
 
 def percentage(numerator, denominator):
-    return round((numerator / denominator) * 100, 1) if denominator else 0.0
+    """None when there is no denominator: unavailable, not 0%."""
+    return round((numerator / denominator) * 100, 1) if denominator else None
 
 
 def recipient_event_types(recipient):
@@ -64,44 +65,113 @@ def recipient_risk(recipient):
     }
 
 
-def campaign_metrics(campaign):
-    recipients = campaign.recipients
-    recipient_count = len(recipients)
-    clicked = 0
-    submitted = 0
-    training_started = 0
-    training_completed = 0
-    quiz_percentages = []
+# Dashboard metrics follow docs/dashboard_metric_definitions.md. Every count is
+# of recipient assignments; rates use only assignments the mail server
+# accepted, and only activity at or after that assignment's first acceptance.
+OUTCOME_EVENTS = {
+    "clicked": "link_clicked",
+    "submitted": "form_submitted",
+    # No lesson-completion event exists: submit_quiz is the only place that
+    # marks training complete, so its quiz_completed event times the outcome.
+    "training_completed": "quiz_completed",
+}
+OUTSIDE_RATES = ("before_acceptance", "no_acceptance", "timing_not_recorded")
 
-    for recipient in recipients:
-        events = recipient_event_types(recipient)
-        clicked += "link_clicked" in events
-        submitted += "form_submitted" in events
-        training_started += recipient.training_result is not None
-        training_completed += bool(
-            recipient.training_result and recipient.training_result.completed
-        )
-        if recipient.quiz_result is not None:
-            quiz_percentages.append(recipient.quiz_result.percentage)
+
+def assignment_outcomes(recipient):
+    times = defaultdict(list)
+    for event in recipient.events:
+        times[event.event_type].append(event.occurred_at)
+    accepted_at = min(times["email_delivered"], default=None)
+    if accepted_at is not None:
+        delivery = "accepted"
+    elif times["email_failed"]:
+        delivery = "delivery_issue"
+    else:
+        delivery = "not_sent"
+    untimed_training = bool(
+        (recipient.training_result and recipient.training_result.completed)
+        or recipient.quiz_result
+    )
+
+    outcomes = {}
+    for name, event_type in OUTCOME_EVENTS.items():
+        seen = times[event_type]
+        if not seen and not (name == "training_completed" and untimed_training):
+            continue
+        if accepted_at is None:
+            placements = {"no_acceptance"}
+        elif not seen:
+            placements = {"timing_not_recorded"}
+        else:
+            placements = set()
+            if max(seen) >= accepted_at:
+                placements.add("after")
+            if min(seen) < accepted_at:
+                placements.add("before_acceptance")
+        outcomes[name] = placements
 
     return {
-        "campaign_id": campaign.campaign_id,
-        "campaign_name": campaign.campaign_name,
-        "status": campaign.status,
-        "recipient_count": recipient_count,
+        "delivery": delivery,
+        "acceptance_records": len(times["email_delivered"]),
+        "delivery_issue_records": len(times["email_failed"]),
+        "outcomes": outcomes,
+        "quiz_percentage": (
+            recipient.quiz_result.percentage if recipient.quiz_result is not None else None
+        ),
+    }
+
+
+def outcome_metrics(recipients):
+    rows = [assignment_outcomes(recipient) for recipient in recipients]
+    accepted = sum(row["delivery"] == "accepted" for row in rows)
+
+    def count(name, placement):
+        return sum(placement in row["outcomes"].get(name, ()) for row in rows)
+
+    clicked = count("clicked", "after")
+    submitted = count("submitted", "after")
+    completed = count("training_completed", "after")
+    quiz_percentages = [
+        row["quiz_percentage"]
+        for row in rows
+        if "after" in row["outcomes"].get("training_completed", ())
+        and row["quiz_percentage"] is not None
+    ]
+    return {
+        "delivery": {
+            "accepted": accepted,
+            "delivery_issue": sum(row["delivery"] == "delivery_issue" for row in rows),
+            "not_sent": sum(row["delivery"] == "not_sent" for row in rows),
+            "acceptance_records": sum(row["acceptance_records"] for row in rows),
+            "delivery_issue_records": sum(row["delivery_issue_records"] for row in rows),
+        },
         "unique_clicked": clicked,
         "unique_submitted": submitted,
-        "click_through_rate": percentage(clicked, recipient_count),
-        "submission_rate": percentage(submitted, recipient_count),
-        "training_started": training_started,
-        "training_completed": training_completed,
-        "training_completion_rate": percentage(training_completed, recipient_count),
+        "training_completed": completed,
+        "click_through_rate": percentage(clicked, accepted),
+        "submission_rate": percentage(submitted, accepted),
+        "training_completion_rate": percentage(completed, accepted),
         "quiz_responses": len(quiz_percentages),
         "average_quiz_percentage": (
             round(sum(quiz_percentages) / len(quiz_percentages), 1)
             if quiz_percentages
             else None
         ),
+        "outside_rates": {
+            placement: {name: count(name, placement) for name in OUTCOME_EVENTS}
+            for placement in OUTSIDE_RATES
+        },
+    }
+
+
+def campaign_metrics(campaign):
+    return {
+        "campaign_id": campaign.campaign_id,
+        "campaign_name": campaign.campaign_name,
+        "status": campaign.status,
+        "recipient_count": len(campaign.recipients),
+        **outcome_metrics(campaign.recipients),
     }
 
 
@@ -159,31 +229,15 @@ def overview():
     recipients = db.session.scalars(db.select(CampaignRecipient)).all()
     campaign_rows = [campaign_metrics(campaign) for campaign in campaigns]
 
-    total_recipients = len(recipients)
-    clicked = sum("link_clicked" in recipient_event_types(item) for item in recipients)
-    submitted = sum("form_submitted" in recipient_event_types(item) for item in recipients)
-    completed = sum(
-        bool(item.training_result and item.training_result.completed) for item in recipients
-    )
-    quiz_scores = [
-        item.quiz_result.percentage for item in recipients if item.quiz_result is not None
-    ]
     user_risks = aggregate_user_risks(recipients)
 
     return jsonify(
         summary={
             "total_campaigns": len(campaigns),
             "total_users": db.session.scalar(db.select(db.func.count(User.user_id))),
-            "total_recipients": total_recipients,
-            "unique_clicked": clicked,
-            "unique_submitted": submitted,
-            "click_through_rate": percentage(clicked, total_recipients),
-            "submission_rate": percentage(submitted, total_recipients),
-            "training_completed": completed,
-            "training_completion_rate": percentage(completed, total_recipients),
-            "average_quiz_percentage": (
-                round(sum(quiz_scores) / len(quiz_scores), 1) if quiz_scores else None
-            ),
+            "total_recipients": len(recipients),
+            "people_assigned": len({recipient.user_id for recipient in recipients}),
+            **outcome_metrics(recipients),
             "high_risk_users": sum(item["risk_band"] == "high" for item in user_risks),
         },
         campaigns=campaign_rows,

@@ -1,3 +1,8 @@
+from datetime import timedelta
+
+from app.extensions import db
+from app.models import TrackingEvent, utc_now
+
 def create_dashboard_campaign(client, auth_headers):
     users = []
     for name, email, department in (
@@ -40,6 +45,13 @@ def create_dashboard_campaign(client, auth_headers):
 def test_dashboard_aggregates_unique_events_and_risk(client, auth_headers):
     campaign, recipients = create_dashboard_campaign(client, auth_headers)
     tracking_path = recipients[0]["tracking_url"].removeprefix("http://localhost")
+    # Rates count only accepted emails, so record acceptance before any activity.
+    accepted_at = utc_now() - timedelta(minutes=1)
+    db.session.add_all([
+        TrackingEvent(recipient_id=item["recipient_id"], event_type="email_delivered", occurred_at=accepted_at)
+        for item in recipients
+    ])
+    db.session.commit()
 
     first_click = client.get(tracking_path)
     client.get(tracking_path)
@@ -95,5 +107,5 @@ def test_empty_dashboard_and_authentication(client, auth_headers):
     assert response.status_code == 200
     summary = response.get_json()["summary"]
     assert summary["total_campaigns"] == 0
-    assert summary["click_through_rate"] == 0.0
+    assert summary["click_through_rate"] is None
     assert summary["average_quiz_percentage"] is None
