@@ -175,7 +175,11 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
 .bar-axis { margin-top: -.4rem; }
 .bar-axis .bar-track { height: 18px; border-left-color: transparent; }
 .bar-tick { position: absolute; top: 0; transform: translateX(-50%); color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
-.chart-note { margin: .9rem 0 0; color: var(--muted); font-size: .8rem; }
+.chart-note { margin: .9rem 0 0; color: var(--muted); font-size: .82rem; }
+.delivery-line { margin: -.4rem 0 .9rem; color: var(--text-2); font-size: .9rem; }
+.outside-rates { margin-top: .9rem; padding: .7rem .9rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg); }
+.outside-rates h3 { display: flex; align-items: center; gap: .4rem; margin: 0 0 .3rem; font-size: .92rem; }
+.outside-rates ul { margin: 0; padding-left: 1.4rem; color: var(--text-2); font-size: .88rem; }
 .quiz-strip { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1.2rem; margin-top: auto; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 .outcomes-panel .bar-chart + .chart-note + .quiz-strip, .outcomes-panel .empty-state + .quiz-strip { margin-top: 1rem; }
 .quiz-strip-label { display: flex; align-items: center; gap: .65rem; padding-right: 1.2rem; border-right: 1px solid var(--border-strong); color: var(--accent-text); }

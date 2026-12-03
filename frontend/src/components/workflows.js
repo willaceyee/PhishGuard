@@ -108,7 +108,7 @@ export function adminProgress({ users, templates, profile, summary }) {
     fact(profile, null, profile?.enabled ? 'Mailpit or Gmail' : profile ? 'Mailpit; Gmail not enabled' : 'Mailpit only'),
     fact(summary, summary?.total_campaigns > 0, summary && (summary.total_campaigns ? count(summary.total_campaigns, 'campaign') : 'No campaigns yet')),
     fact(summary, summary?.total_recipients > 0, summary && (summary.total_recipients ? `${summary.total_recipients} assigned` : 'None assigned yet')),
-    null,
+    fact(summary, summary?.delivery?.accepted > 0, summary?.delivery && (summary.delivery.accepted ? `${summary.delivery.accepted} accepted by the mail server` : 'None accepted yet')),
     null,
   ]
 }

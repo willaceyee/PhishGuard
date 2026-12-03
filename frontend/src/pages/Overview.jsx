@@ -119,8 +119,8 @@ function QuizResults({ campaign, token }) {
 
   return (
     <div className="quiz-strip">
-      <div className="quiz-strip-label"><Icon name="quiz" size={22} /><div><h3>Quiz results</h3><span>{campaign.average_quiz_percentage == null ? 'No results' : `${campaign.average_quiz_percentage}% average · ${plural(campaign.quiz_responses, 'response')}`}</span></div></div>
-      <div className="quiz-chips" aria-live="polite">
+      <div className="quiz-strip-label"><Icon name="quiz" size={22} /><div><h3>Quiz results</h3><span>{campaign.average_quiz_percentage == null ? 'No quiz responses after acceptance' : `${campaign.average_quiz_percentage}% average · ${plural(campaign.quiz_responses, 'response')} after acceptance, latest score each`}</span></div></div>
+      <div className="quiz-chips" aria-live="polite" aria-label="Latest stored score per person, all records">
         {!current && <span className="quiz-note">Loading quiz results…</span>}
         {current && state.error && <span className="quiz-note">Quiz scores unavailable: {state.error}</span>}
         {current && results && results.length === 0 && <span className="quiz-note">No results</span>}
@@ -129,6 +129,38 @@ function QuizResults({ campaign, token }) {
       </div>
     </div>
   )
+}
+
+function DeliveryLine({ campaign }) {
+  const { delivery } = campaign
+  return <p className="delivery-line">
+    {plural(campaign.recipient_count, 'assignment')} · {delivery.accepted} accepted by the mail server
+    {delivery.delivery_issue > 0 && <> · {plural(delivery.delivery_issue, 'delivery issue')}</>}
+    {delivery.not_sent > 0 && <> · {delivery.not_sent} not sent</>}
+  </p>
+}
+
+const OUTSIDE = [
+  ['before_acceptance', 'Recorded before the email was accepted'],
+  ['no_acceptance', 'Recorded with no accepted email'],
+  ['timing_not_recorded', 'Recorded without a time'],
+]
+const OUTCOME_WORDS = {
+  clicked: ['click', 'clicks'],
+  submitted: ['practice-page continuation', 'practice-page continuations'],
+  training_completed: ['quiz submission', 'quiz submissions'],
+}
+
+// Activity kept visible but out of every rate (see the metric definitions).
+function OutsideRates({ rates }) {
+  const lines = OUTSIDE.map(([key, label]) => [label, Object.entries(rates?.[key] || {})
+    .filter(([, count]) => count > 0)
+    .map(([outcome, count]) => plural(count, ...OUTCOME_WORDS[outcome]))]).filter(([, parts]) => parts.length)
+  if (!lines.length) return null
+  return <div className="outside-rates" role="note" aria-labelledby="outside-rates-heading">
+    <h3 id="outside-rates-heading"><Icon name="info" size={16} />Not counted in the rates</h3>
+    <ul>{lines.map(([label, parts]) => <li key={label}>{label}: {parts.join(', ')}</li>)}</ul>
+  </div>
 }
 
 function CampaignOutcomes({ campaigns, token }) {
@@ -142,12 +174,12 @@ function CampaignOutcomes({ campaigns, token }) {
     </section>
   }
 
-  const max = campaign.recipient_count
+  const max = campaign.delivery.accepted
   const rows = [
-    ['Assigned', campaign.recipient_count, 'assigned'],
+    ['Accepted by the mail server', max, 'assigned'],
     ['Clicked', campaign.unique_clicked, 'clicked'],
     ['Continued on the practice page', campaign.unique_submitted, 'submitted'],
-    ['Training completed', campaign.training_completed, 'training'],
+    ['Training completed (quiz submitted)', campaign.training_completed, 'training'],
   ]
   const ticks = axisTicks(max)
 
@@ -162,13 +194,15 @@ function CampaignOutcomes({ campaigns, token }) {
           </select>
         </div>}
       </div>
-      {max === 0 ? <p className="empty-state">No recipients assigned to this campaign yet.</p> : <>
-        <div className="bar-chart" role="img" aria-label={`${campaign.campaign_name}: ${rows.map(([label, value]) => `${label} ${value}`).join(', ')}, out of ${max} recipients`}>
+      <DeliveryLine campaign={campaign} />
+      {campaign.recipient_count === 0 ? <p className="empty-state">No recipients assigned to this campaign yet.</p>
+        : max === 0 ? <p className="empty-state">No emails accepted by the mail server yet, so rates are unavailable.</p> : <>
+        <div className="bar-chart" role="img" aria-label={`${campaign.campaign_name}: ${rows.map(([label, value]) => `${label} ${value}`).join(', ')}, out of ${max} accepted emails`}>
           {rows.map(([label, value, tone]) => {
             const width = (value / max) * 100
             const inside = width >= 80
             const percent = share(value, max)
-            return <div className="bar-row" key={label} title={`${label}: ${value} of ${max} recipients (${percent}%)`}>
+            return <div className="bar-row" key={label} title={`${label}: ${value} of ${max} accepted emails (${percent}%)`}>
               <span className="bar-label">{label}</span>
               <div className="bar-track">
                 {ticks.map((tick) => <span key={tick} className="bar-gridline" style={{ left: `${(tick / max) * 100}%` }} />)}
@@ -184,8 +218,9 @@ function CampaignOutcomes({ campaigns, token }) {
             <span />
           </div>
         </div>
-        <p className="chart-note">Recipients in this campaign. Outcomes are counted separately; a participant can complete training without clicking or submitting the simulated form.</p>
+        <p className="chart-note">Out of recipient assignments whose email the mail server accepted, counting only activity at or after acceptance. Accepted is not confirmed inbox delivery. A recorded click shows the link was requested; an email security scanner can produce the same record. Training is marked complete when the quiz is submitted.</p>
       </>}
+      <OutsideRates rates={campaign.outside_rates} />
       <QuizResults campaign={campaign} token={token} />
     </section>
   )
@@ -256,8 +291,12 @@ function useSetupRecords(token, loadedAt) {
 export default function Overview({ data, error, loading, loadedAt, onNavigate, onRefresh, token }) {
   const records = useSetupRecords(token, loadedAt)
   const summary = data?.summary
-  const people = data?.user_risks.length ?? 0
   const quizResponses = data?.campaigns.reduce((total, campaign) => total + campaign.quiz_responses, 0) ?? 0
+  const accepted = summary?.delivery.accepted
+  // No accepted email means no denominator: the rate is unavailable, not 0%.
+  const rate = (value, scope = 'Of accepted emails, after acceptance') => (accepted
+    ? { value, total: accepted, scope }
+    : { value: 'Unavailable', scope: 'No emails accepted yet' })
 
   return (
     <section className="overview-page" aria-labelledby="page-title">
@@ -274,10 +313,10 @@ export default function Overview({ data, error, loading, loadedAt, onNavigate, o
       {data && <>
         <section className="kpi-grid" aria-label="Summary metrics">
           <Kpi icon="campaigns" label="Campaigns" value={summary.total_campaigns} scope={statusSummary(data.campaigns)} />
-          <Kpi icon="users" label="Assigned" value={summary.total_recipients} scope={`Recipient assignments · ${plural(people, 'person', 'people')}`} />
-          <Kpi icon="cursor" label="Clicked" value={summary.unique_clicked} total={summary.total_recipients} scope="Assignments with a link click" />
-          <Kpi icon="training" label="Training completed" value={summary.training_completed} total={summary.total_recipients} scope="Assignments with training complete" />
-          <Kpi icon="quiz" label="Average quiz" value={summary.average_quiz_percentage == null ? 'No results' : `${summary.average_quiz_percentage}%`} scope={quizResponses ? `Across ${plural(quizResponses, 'quiz response')}` : 'No quiz responses yet'} />
+          <Kpi icon="mail" label="Emails accepted" value={summary.delivery.accepted} total={summary.total_recipients} scope={`By the mail server, not confirmed inbox delivery · ${plural(summary.total_recipients, 'assignment')}, ${plural(summary.people_assigned, 'person', 'people')}`} />
+          <Kpi icon="cursor" label="Clicked" {...rate(summary.unique_clicked)} />
+          <Kpi icon="training" label="Training completed" {...rate(summary.training_completed, 'Quiz submitted after acceptance')} />
+          <Kpi icon="quiz" label="Average quiz" value={summary.average_quiz_percentage == null ? 'Unavailable' : `${summary.average_quiz_percentage}%`} scope={quizResponses ? `Across ${plural(quizResponses, 'quiz response')} after acceptance` : 'No quiz responses after acceptance'} />
         </section>
         <div className="overview-grid">
           <RiskDistribution users={data.user_risks} />

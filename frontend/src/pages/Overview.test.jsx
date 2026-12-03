@@ -10,9 +10,13 @@ vi.mock('../services/api.js', () => ({
   getSendingProfile: vi.fn(() => Promise.resolve({ profile: null })),
 }))
 
+const NO_OUTSIDE = { before_acceptance: { clicked: 0, submitted: 0, training_completed: 0 }, no_acceptance: { clicked: 0, submitted: 0, training_completed: 0 }, timing_not_recorded: { clicked: 0, submitted: 0, training_completed: 0 } }
+
 const campaign = (overrides) => ({
   campaign_id: 1, campaign_name: 'Quarterly awareness exercise', status: 'completed',
-  recipient_count: 3, unique_clicked: 2, unique_submitted: 1, training_started: 3, training_completed: 2,
+  recipient_count: 3, unique_clicked: 2, unique_submitted: 1, training_completed: 2,
+  delivery: { accepted: 3, delivery_issue: 0, not_sent: 0, acceptance_records: 3, delivery_issue_records: 0 },
+  outside_rates: NO_OUTSIDE,
   click_through_rate: 66.7, submission_rate: 33.3, training_completion_rate: 66.7,
   quiz_responses: 2, average_quiz_percentage: 90, ...overrides,
 })
@@ -24,7 +28,9 @@ const user = (overrides) => ({
 
 const data = (overrides = {}) => ({
   summary: {
-    total_campaigns: 1, total_users: 3, total_recipients: 3, unique_clicked: 2, unique_submitted: 1,
+    total_campaigns: 1, total_users: 3, total_recipients: 3, people_assigned: 3, unique_clicked: 2, unique_submitted: 1,
+    delivery: { accepted: 3, delivery_issue: 0, not_sent: 0, acceptance_records: 3, delivery_issue_records: 0 },
+    outside_rates: NO_OUTSIDE,
     click_through_rate: 66.7, submission_rate: 33.3, training_completed: 2, training_completion_rate: 66.7,
     average_quiz_percentage: 90, high_risk_users: 1,
   },
@@ -54,29 +60,32 @@ describe('Awareness overview', () => {
     render(<Overview data={data()} token="t" />)
     expect(kpi('Campaigns')).toHaveTextContent('1')
     expect(kpi('Campaigns')).toHaveTextContent('1 completed')
-    expect(kpi('Assigned')).toHaveTextContent('Recipient assignments · 3 people')
+    expect(kpi('Emails accepted')).toHaveTextContent('3 of 3')
+    expect(kpi('Emails accepted')).toHaveTextContent('not confirmed inbox delivery')
     expect(kpi('Clicked')).toHaveTextContent('2 of 3')
     expect(kpi('Training completed')).toHaveTextContent('2 of 3')
     expect(kpi('Average quiz')).toHaveTextContent('90%')
-    expect(kpi('Average quiz')).toHaveTextContent('Across 2 quiz responses')
+    expect(kpi('Average quiz')).toHaveTextContent('Across 2 quiz responses after acceptance')
     await screen.findByText('4/5')
   })
 
   it('distinguishes assignments from people when someone is in several campaigns', async () => {
     const overview = data({ summary: { ...data().summary, total_recipients: 4 } })
     render(<Overview data={overview} token="t" />)
-    expect(kpi('Assigned')).toHaveTextContent('4')
-    expect(kpi('Assigned')).toHaveTextContent('Recipient assignments · 3 people')
+    expect(kpi('Emails accepted')).toHaveTextContent('3 of 4')
+    expect(kpi('Emails accepted')).toHaveTextContent('4 assignments, 3 people')
     await screen.findByText('4/5')
   })
 
   it('draws the selected campaign outcomes on a common count scale', async () => {
     render(<Overview data={data()} token="t" />)
-    expect(barRow('Assigned')).toHaveTextContent('3')
+    expect(barRow('Accepted by the mail server')).toHaveTextContent('3')
     expect(barRow('Clicked')).toHaveTextContent('267%')
     expect(barRow('Continued on the practice page')).toHaveTextContent('133%')
-    expect(barRow('Training completed')).toHaveTextContent('267%')
-    expect(screen.getByRole('img', { name: /Assigned 3, Clicked 2, Continued on the practice page 1, Training completed 2, out of 3 recipients/ })).toBeInTheDocument()
+    expect(barRow('Training completed (quiz submitted)')).toHaveTextContent('267%')
+    expect(screen.getByRole('img', { name: 'Quarterly awareness exercise: Accepted by the mail server 3, Clicked 2, Continued on the practice page 1, Training completed (quiz submitted) 2, out of 3 accepted emails' })).toBeInTheDocument()
+    expect(screen.getByText(/3 assignments · 3 accepted by the mail server/)).toBeInTheDocument()
+    expect(screen.queryByRole('note', { name: 'Not counted in the rates' })).not.toBeInTheDocument()
     expect(await screen.findByText('5/5')).toBeInTheDocument()
     expect(getCampaignQuizResults).toHaveBeenCalledWith('t', 1)
   })
@@ -101,7 +110,8 @@ describe('Awareness overview', () => {
     expect(step('Prepare a template')).toHaveAccessibleDescription('')
     expect(step('Choose Mailpit or Gmail')).toHaveAccessibleDescription('Mailpit only')
     expect(step('Assign recipients')).toHaveAccessibleDescription('3 assigned')
-    expect(step('Preview and confirm')).toHaveAccessibleDescription('')
+    expect(step('Preview and confirm')).toHaveAccessibleDescription('3 accepted by the mail server')
+    expect(step('Review results')).toHaveAccessibleDescription('')
     expect(screen.queryByText(/You are here/)).not.toBeInTheDocument()
     await screen.findByText('4/5')
   })
@@ -124,10 +134,41 @@ describe('Awareness overview', () => {
     })
     render(<Overview data={overview} token="t" />)
     expect(kpi('Clicked')).toHaveTextContent('0 of 3')
-    expect(kpi('Average quiz')).toHaveTextContent('No results')
-    expect(kpi('Average quiz')).toHaveTextContent('No quiz responses yet')
+    expect(kpi('Average quiz')).toHaveTextContent('Unavailable')
+    expect(kpi('Average quiz')).toHaveTextContent('No quiz responses after acceptance')
     expect(barRow('Clicked')).toHaveTextContent('00%')
     expect(await screen.findByText('No results', { selector: '.quiz-note' })).toBeInTheDocument()
+  })
+
+  it('shows rates as unavailable, not 0%, when no email was accepted', async () => {
+    const delivery = { accepted: 0, delivery_issue: 1, not_sent: 2, acceptance_records: 0, delivery_issue_records: 1 }
+    const overview = data({
+      summary: { ...data().summary, delivery, unique_clicked: 0, training_completed: 0, average_quiz_percentage: null, click_through_rate: null },
+      campaigns: [campaign({ delivery, unique_clicked: 0, unique_submitted: 0, training_completed: 0, quiz_responses: 0, average_quiz_percentage: null, click_through_rate: null })],
+    })
+    render(<Overview data={overview} token="t" />)
+    expect(kpi('Clicked')).toHaveTextContent('Unavailable')
+    expect(kpi('Clicked')).toHaveTextContent('No emails accepted yet')
+    expect(kpi('Clicked')).not.toHaveTextContent('0%')
+    expect(kpi('Training completed')).toHaveTextContent('Unavailable')
+    expect(screen.getByText('No emails accepted by the mail server yet, so rates are unavailable.')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /out of 0/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/3 assignments · 0 accepted by the mail server · 1 delivery issue · 2 not sent/)).toBeInTheDocument()
+    await screen.findByText('4/5')
+  })
+
+  it('lists activity kept out of the rates by reason', async () => {
+    const outside_rates = {
+      before_acceptance: { clicked: 1, submitted: 0, training_completed: 0 },
+      no_acceptance: { clicked: 2, submitted: 1, training_completed: 0 },
+      timing_not_recorded: { clicked: 0, submitted: 0, training_completed: 1 },
+    }
+    render(<Overview data={data({ campaigns: [campaign({ outside_rates })] })} token="t" />)
+    const note = screen.getByRole('note', { name: 'Not counted in the rates' })
+    expect(note).toHaveTextContent('Recorded before the email was accepted: 1 click')
+    expect(note).toHaveTextContent('Recorded with no accepted email: 2 clicks, 1 practice-page continuation')
+    expect(note).toHaveTextContent('Recorded without a time: 1 quiz submission')
+    await screen.findByText('4/5')
   })
 
   it('offers a campaign selector when several campaigns exist', async () => {
@@ -136,13 +177,13 @@ describe('Awareness overview', () => {
     await screen.findByText('4/5')
     fireEvent.change(screen.getByLabelText('Campaign'), { target: { value: '2' } })
     expect(screen.getByRole('heading', { name: 'Invoice exercise' })).toBeInTheDocument()
-    expect(barRow('Assigned')).toHaveTextContent('4')
-    expect(barRow('Training completed')).toHaveTextContent('375%')
+    expect(barRow('Accepted by the mail server')).toHaveTextContent('3')
+    expect(barRow('Training completed (quiz submitted)')).toHaveTextContent('3100%')
     expect(getCampaignQuizResults).toHaveBeenLastCalledWith('t', 2)
   })
 
   it('shows empty states when there are no campaigns or assignments', () => {
-    render(<Overview data={data({ campaigns: [], user_risks: [], summary: { ...data().summary, total_campaigns: 0, total_recipients: 0, unique_clicked: 0, training_completed: 0, average_quiz_percentage: null } })} token="t" />)
+    render(<Overview data={data({ campaigns: [], user_risks: [], summary: { ...data().summary, total_campaigns: 0, total_recipients: 0, people_assigned: 0, delivery: { accepted: 0, delivery_issue: 0, not_sent: 0, acceptance_records: 0, delivery_issue_records: 0 }, unique_clicked: 0, training_completed: 0, average_quiz_percentage: null } })} token="t" />)
     expect(screen.getByText(/No campaigns yet/, { selector: '.empty-state' })).toBeInTheDocument()
     expect(screen.getAllByText(/^No results\./)).toHaveLength(2)
     expect(getCampaignQuizResults).not.toHaveBeenCalled()
