@@ -56,6 +56,30 @@ def phishing_shap_values(model, row):
     raise ValueError("Unsupported SHAP output shape")
 
 
+def predict_url_probabilities(urls, model_path):
+    """Classify several URLs with the same model and threshold as ``predict_url``,
+    without SHAP explanations (those are about 0.5 s per URL for the current model).
+    Explanations for a single URL remain available from ``predict_url``."""
+    if not urls:
+        return []
+    bundle = load_bundle(str(model_path))
+    feature_names = tuple(bundle["feature_names"])
+    rows = np.asarray(
+        [[extract_url_features(url)[name] for name in feature_names] for url in urls],
+        dtype=float,
+    )
+    probabilities = bundle["model"].predict_proba(rows)[:, 1]
+    threshold = float(bundle.get("threshold", 0.5))
+    return [
+        {
+            "prediction": "phishing" if float(probability) >= threshold else "legitimate",
+            "phishing_probability": round(float(probability), 6),
+            "threshold": threshold,
+        }
+        for probability in probabilities
+    ]
+
+
 def predict_url(url, model_path):
     bundle = load_bundle(str(model_path))
     features = extract_url_features(url)

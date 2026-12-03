@@ -74,12 +74,13 @@ export const WORKFLOWS = [
   },
   {
     id: 'detection', tab: 'Check a URL', icon: 'detection',
-    summary: 'A separate tool for checking whether a link looks like phishing.',
+    summary: 'A separate tool for checking whether a link looks like phishing. Its Email tab inspects a whole email.',
     actor: 'What you do',
     steps: [
       { icon: 'paste', label: 'Paste a URL', page: 'detection',
-        action: 'Paste the full link into URL to analyze.',
-        next: 'Nothing is checked until you analyze it.' },
+        action: 'Paste the full link into URL to analyze. To check a whole email, use the Email tab instead.',
+        next: 'Nothing is checked until you analyze it.',
+        note: ['info', 'Email inspection lists warning signs and checks the email’s links. It is a partial implementation, not a trained email classifier.'] },
       { icon: 'detection', label: 'Analyze it', page: 'detection',
         action: 'Select Analyze URL.',
         next: 'The model reads the text of the URL.',

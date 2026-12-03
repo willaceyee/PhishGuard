@@ -44,6 +44,7 @@ export const getDeliveryPreview =(token, campaignId) => request(`/api/campaigns/
 export const sendCampaignEmails = (token, campaignId, confirmation) => request(`/api/campaigns/${campaignId}/send`, { token, method: 'POST', body: JSON.stringify({ confirmation }) })
 
 export const predictUrl = (token, url) => request('/api/detection/predict', { token, method: 'POST', body: JSON.stringify({ url }) })
+export const inspectEmail = (token, raw) => request('/api/detection/email', { token, method: 'POST', body: JSON.stringify({ raw }) })
 
 export const getSendingProfile = (token) => request('/api/sending-profile', { token })
 export const createSendingProfile = (token, profile) => request('/api/sending-profile', { token, method: 'POST', body: JSON.stringify(profile) })

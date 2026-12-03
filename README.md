@@ -18,6 +18,8 @@ The project includes a Flask API, a React/Vite frontend, PostgreSQL-ready data m
 8. SHAP-based explanation
 9. Analytics dashboard
 10. Workflow map on the overview page
+11. Email inspection (partial implementation): offline header, warning-sign and link
+    checks; no trained email classifier yet. See [docs/email_inspection.md](docs/email_inspection.md).
 
 The overview page ends with **How PhishGuard works**, a step-by-step map of the
 administrator, recipient and URL detection workflows. Selecting a step explains what to
