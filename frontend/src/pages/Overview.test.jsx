@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import Overview from './Overview.jsx'
 import { getCampaignQuizResults } from '../services/api.js'
 
@@ -51,7 +51,7 @@ describe('Awareness overview', () => {
     expect(kpi('Campaigns')).toHaveTextContent('1 completed')
     expect(kpi('Assigned')).toHaveTextContent('Recipient assignments · 3 people')
     expect(kpi('Clicked')).toHaveTextContent('2 of 3')
-    expect(kpi('Training complete')).toHaveTextContent('2 of 3')
+    expect(kpi('Training completed')).toHaveTextContent('2 of 3')
     expect(kpi('Average quiz')).toHaveTextContent('90%')
     expect(kpi('Average quiz')).toHaveTextContent('Across 2 quiz responses')
     await screen.findByText('4/5')
@@ -69,9 +69,9 @@ describe('Awareness overview', () => {
     render(<Overview data={data()} token="t" />)
     expect(barRow('Assigned')).toHaveTextContent('3')
     expect(barRow('Clicked')).toHaveTextContent('267%')
-    expect(barRow('Simulated submissions')).toHaveTextContent('133%')
-    expect(barRow('Completed training')).toHaveTextContent('267%')
-    expect(screen.getByRole('img', { name: /Assigned 3, Clicked 2, Simulated submissions 1, Completed training 2, out of 3 recipients/ })).toBeInTheDocument()
+    expect(barRow('Continued on the practice page')).toHaveTextContent('133%')
+    expect(barRow('Training completed')).toHaveTextContent('267%')
+    expect(screen.getByRole('img', { name: /Assigned 3, Clicked 2, Continued on the practice page 1, Training completed 2, out of 3 recipients/ })).toBeInTheDocument()
     expect(await screen.findByText('5/5')).toBeInTheDocument()
     expect(getCampaignQuizResults).toHaveBeenCalledWith('t', 1)
   })
@@ -79,12 +79,22 @@ describe('Awareness overview', () => {
   it('lists coaching priorities by risk score with band labels', async () => {
     render(<Overview data={data()} token="t" />)
     const list = screen.getByRole('heading', { name: 'Coaching priorities' }).closest('section').querySelector('ol')
-    const names = within(list).getAllByRole('listitem').map((item) => item.querySelector('strong').textContent)
+    const names = [...list.children].map((item) => item.querySelector('strong').textContent)
     expect(names).toEqual(['Alex Morgan', 'Priya Shah', 'Jordan Lee'])
     expect(screen.getAllByText('Risk score (0–100)')).toHaveLength(3)
     const alex = screen.getByText('Alex Morgan').closest('li')
     expect(alex).toHaveTextContent('High')
     expect(alex).toHaveTextContent('72')
+    await screen.findByText('4/5')
+  })
+
+  it('describes each person with recorded facts, never as safe', async () => {
+    render(<Overview data={data({ user_risks: [user({ name: 'Jordan Lee', clicked_campaigns: 0, submitted_campaigns: 0, average_quiz_percentage: null })] })} token="t" />)
+    const facts = screen.getByRole('list', { name: 'What was recorded for Jordan Lee' })
+    expect(facts).toHaveTextContent('No click recorded')
+    expect(facts).toHaveTextContent('Training completed 1 of 1')
+    expect(facts).toHaveTextContent('No quiz result')
+    expect(facts).not.toHaveTextContent(/practice page|safe/i)
     await screen.findByText('4/5')
   })
 
@@ -109,7 +119,7 @@ describe('Awareness overview', () => {
     fireEvent.change(screen.getByLabelText('Campaign'), { target: { value: '2' } })
     expect(screen.getByRole('heading', { name: 'Invoice exercise' })).toBeInTheDocument()
     expect(barRow('Assigned')).toHaveTextContent('4')
-    expect(barRow('Completed training')).toHaveTextContent('375%')
+    expect(barRow('Training completed')).toHaveTextContent('375%')
     expect(getCampaignQuizResults).toHaveBeenLastCalledWith('t', 2)
   })
 

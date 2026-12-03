@@ -144,9 +144,9 @@ function CampaignOutcomes({ campaigns, token }) {
   const max = campaign.recipient_count
   const rows = [
     ['Assigned', campaign.recipient_count, 'assigned'],
-    ['Clicked', campaign.unique_clicked, 'outcome'],
-    ['Simulated submissions', campaign.unique_submitted, 'outcome'],
-    ['Completed training', campaign.training_completed, 'training'],
+    ['Clicked', campaign.unique_clicked, 'clicked'],
+    ['Continued on the practice page', campaign.unique_submitted, 'submitted'],
+    ['Training completed', campaign.training_completed, 'training'],
   ]
   const ticks = axisTicks(max)
 
@@ -190,6 +190,17 @@ function CampaignOutcomes({ campaigns, token }) {
   )
 }
 
+// Precise, recorded states only. None of these labels claims a person is safe.
+function personFacts(user) {
+  const of = (count) => `${count} of ${user.campaigns_assessed}`
+  return [
+    user.clicked_campaigns ? ['cursor', `Clicked the link (${of(user.clicked_campaigns)})`] : ['info', 'No click recorded'],
+    user.submitted_campaigns > 0 && ['alert', `Continued on the practice page (${of(user.submitted_campaigns)})`],
+    ['training', `Training completed ${of(user.completed_training)}`],
+    ['quiz', user.average_quiz_percentage == null ? 'No quiz result' : `Quiz average ${user.average_quiz_percentage}%`],
+  ].filter(Boolean)
+}
+
 function CoachingPriorities({ users, method }) {
   const [expanded, setExpanded] = useState(false)
   const shown = expanded ? users : users.slice(0, COACHING_PREVIEW)
@@ -211,6 +222,7 @@ function CoachingPriorities({ users, method }) {
               <strong className="score-value">{user.risk_score}</strong>
             </div>
             <span className="score-caption">Risk score (0–100)<span className="sr-only">: {user.risk_score}, {bandLabel[user.risk_band]}</span></span>
+            <ul className="coaching-facts" aria-label={`What was recorded for ${user.name}`}>{personFacts(user).map(([icon, text]) => <li key={text}><Icon name={icon} size={14} />{text}</li>)}</ul>
           </li>)}
         </ol>
         {users.length > COACHING_PREVIEW && <button type="button" className="text-button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{expanded ? 'Show fewer' : `Show all ${users.length}`}</button>}
@@ -244,7 +256,7 @@ export default function Overview({ data, error, loading, loadedAt, onNavigate, o
           <Kpi icon="campaigns" label="Campaigns" value={summary.total_campaigns} scope={statusSummary(data.campaigns)} />
           <Kpi icon="users" label="Assigned" value={summary.total_recipients} scope={`Recipient assignments · ${plural(people, 'person', 'people')}`} />
           <Kpi icon="cursor" label="Clicked" value={summary.unique_clicked} total={summary.total_recipients} scope="Assignments with a link click" />
-          <Kpi icon="training" label="Training complete" value={summary.training_completed} total={summary.total_recipients} scope="Assignments with training complete" />
+          <Kpi icon="training" label="Training completed" value={summary.training_completed} total={summary.total_recipients} scope="Assignments with training complete" />
           <Kpi icon="quiz" label="Average quiz" value={summary.average_quiz_percentage == null ? 'No results' : `${summary.average_quiz_percentage}%`} scope={quizResponses ? `Across ${plural(quizResponses, 'quiz response')}` : 'No quiz responses yet'} />
         </section>
         <div className="overview-grid">
