@@ -128,11 +128,13 @@ describe('Gmail delivery preview', () => {
     expect(screen.getByText('Gmail profile').nextElementSibling).toHaveTextContent('Ready')
     expect(screen.getByText('SEND 2 REAL EMAILS')).toBeInTheDocument()
     const send = screen.getByRole('button', { name: 'Send real Gmail emails' })
-    expect(send).toBeDisabled()
+    expect(send).toHaveAttribute('aria-disabled', 'true')
     confirm('SEND 2 REAL EMAILS ')
-    expect(send).toBeDisabled()
+    expect(send).toHaveAttribute('aria-disabled', 'true')
+    expect(send).toHaveAccessibleDescription('Type the confirmation phrase exactly to unlock sending.')
     confirm('SEND 2 REAL EMAILS')
-    expect(send).toBeEnabled()
+    expect(send).not.toHaveAttribute('aria-disabled')
+    expect(send).toHaveAccessibleDescription('')
   })
 
   it('uses the supplied phrase instead of rebuilding it from recipient counts', async () => {
@@ -140,9 +142,9 @@ describe('Gmail delivery preview', () => {
     await openPreview()
     expect(screen.getByText('SERVER PROVIDED CONFIRMATION')).toBeInTheDocument()
     confirm('SEND 1 REAL EMAIL')
-    expect(screen.getByRole('button', { name: 'Send real Gmail emails' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Send real Gmail emails' })).toHaveAttribute('aria-disabled', 'true')
     confirm('SERVER PROVIDED CONFIRMATION')
-    expect(screen.getByRole('button', { name: 'Send real Gmail emails' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Send real Gmail emails' })).not.toHaveAttribute('aria-disabled')
   })
 
   it.each([
@@ -159,8 +161,10 @@ describe('Gmail delivery preview', () => {
     confirm()
     expect(screen.getByText(warning)).toBeInTheDocument()
     const send = screen.getByRole('button', { name: 'Send real Gmail emails' })
-    expect(send).toBeDisabled()
+    expect(send).toHaveAttribute('aria-disabled', 'true')
+    expect(send).toHaveAccessibleDescription(/Sending stays locked until the issue above is fixed|Sending stays locked until the \d issues above are fixed/)
     fireEvent.click(send)
+    fireEvent.keyDown(send, { key: 'Enter' })
     expect(requests.some((request) => request.path.endsWith('/send'))).toBe(false)
     if (!preview.public_url_safe) expect(screen.getByText(/public HTTPS URL.*localhost.*private/i)).toBeInTheDocument()
   })
@@ -169,7 +173,7 @@ describe('Gmail delivery preview', () => {
     preview = { ...gmailPreview, allowed_recipients: Array.from({ length: 10 }, (_, index) => ({ ...user, user_id: index + 1 })), hourly_delivered_count: 10, confirmation_phrase: 'SEND 10 REAL EMAILS' }
     await openPreview()
     confirm()
-    expect(screen.getByRole('button', { name: 'Send real Gmail emails' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Send real Gmail emails' })).not.toHaveAttribute('aria-disabled')
   })
 
   it('sends the exact confirmation and reports Gmail delivery without a Mailpit success claim', async () => {
@@ -190,9 +194,9 @@ describe('Mailpit delivery compatibility', () => {
     expect(screen.getByText('Mailpit — local test delivery', { selector: 'p' })).toBeInTheDocument()
     expect(screen.queryByText(/Gmail sends real external email/i)).not.toBeInTheDocument()
     const send = screen.getByRole('button', { name: 'Send to local Mailpit' })
-    expect(send).toBeDisabled()
+    expect(send).toHaveAttribute('aria-disabled', 'true')
     confirm()
-    expect(send).toBeEnabled()
+    expect(send).not.toHaveAttribute('aria-disabled')
     fireEvent.click(send)
     expect(await screen.findByRole('status')).toHaveTextContent('1 authorized simulation emails delivered to the local Mailpit inbox.')
   })
@@ -214,7 +218,7 @@ describe('Campaign review response ordering', () => {
       secondPreview({ preview: { ...gmailPreview, profile_ready: false, subject: '[SECURITY SIMULATION] Second' } })
     })
     confirm('SEND 1 REAL EMAIL')
-    expect(screen.getByRole('button', { name: 'Send real Gmail emails' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Send real Gmail emails' })).toHaveAttribute('aria-disabled', 'true')
     await act(async () => {
       firstRecipients({ recipients: [recipient] })
       firstPreview({ preview: gmailPreview })
@@ -223,7 +227,7 @@ describe('Campaign review response ordering', () => {
     expect(screen.queryByText(recipient.tracking_url)).not.toBeInTheDocument()
     expect(screen.getByText('Gmail profile not ready')).toBeInTheDocument()
     const send = screen.getByRole('button', { name: 'Send real Gmail emails' })
-    expect(send).toBeDisabled()
+    expect(send).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(send)
     expect(requests.some((request) => request.path.endsWith('/send'))).toBe(false)
   })
@@ -250,7 +254,7 @@ describe('Campaign review response ordering', () => {
     expect(screen.getByText(otherRecipient.tracking_url)).toBeInTheDocument()
     expect(screen.queryByText(recipient.tracking_url)).not.toBeInTheDocument()
     expect(screen.getByText('Unsafe public URL')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Send real Gmail emails' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Send real Gmail emails' })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it.each(['assignment', 'refresh'])('ignores an earlier campaign recipient %s after selecting another campaign', async (stage) => {
@@ -279,7 +283,7 @@ describe('Campaign review response ordering', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.getByText('Gmail profile not ready')).toBeInTheDocument()
     confirm('SEND 1 REAL EMAIL')
-    expect(screen.getByRole('button', { name: 'Send real Gmail emails' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Send real Gmail emails' })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it.each(['send', 'refresh'])('keeps the new selection unchanged when an earlier campaign %s completes', async (stage) => {
@@ -305,6 +309,6 @@ describe('Campaign review response ordering', () => {
     expect(screen.getByText('[SECURITY SIMULATION] Second')).toBeInTheDocument()
     expect(screen.getByLabelText(/to confirm/)).toHaveValue('SEND 1 REAL EMAIL')
     expect(screen.getByText('Unsafe public URL')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Send real Gmail emails' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Send real Gmail emails' })).toHaveAttribute('aria-disabled', 'true')
   })
 })

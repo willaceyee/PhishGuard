@@ -197,6 +197,13 @@ export default function Campaigns({ token, onDataChange }) {
     hourlyLimitExceeded && ['Hourly limit exceeded', `This send would exceed ${delivery.hourly_delivery_limit} successful emails in the rolling hour. Wait for earlier deliveries to leave the window.`],
   ].filter(Boolean) : []
 
+  const templateName = (id) => templates.find((template) => template.template_id === id)?.template_name || `Template #${id}`
+  const sendReason = !delivery || canSend ? ''
+    : blockers.length ? `Sending stays locked until ${blockers.length === 1 ? 'the issue above is' : `the ${blockers.length} issues above are`} fixed.`
+      : sending ? 'Sending…'
+        : confirmation !== delivery.confirmation_phrase ? 'Type the confirmation phrase exactly to unlock sending.'
+          : 'Sending is not available for this campaign yet.'
+
   return <section className="workspace-page">
     <div className="page-heading">
       <div>
@@ -223,12 +230,7 @@ export default function Campaigns({ token, onDataChange }) {
           {profile?.enabled && profile.credential_configured && <option value={profile.profile_id}>Gmail — {profile.name} ({profile.from_email})</option>}
         </select>
         {form.sending_profile_id && <div className="delivery-warning real-delivery-warning"><Icon name="alert" size={18} /><div><strong>Real email delivery</strong><p>Gmail sends real external email to approved recipients. Review the final safety checks before sending.</p></div></div>}
-        <label htmlFor="campaign-status">Status</label>
-        <select id="campaign-status" value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}>
-          <option value="draft">Draft</option>
-          <option value="scheduled">Scheduled</option>
-          <option value="active">Active</option>
-        </select>
+        <small>New campaigns start as drafts. Creating one sends nothing.</small>
         <button className="primary-button" disabled={templates.length === 0}>Create campaign</button>
         {templates.length === 0 && <small>Create an email template first.</small>}
       </form>
@@ -236,7 +238,7 @@ export default function Campaigns({ token, onDataChange }) {
         <h2>Campaign list</h2>
         {loading ? <p className="empty-state" role="status">Loading campaigns…</p> : campaigns.length === 0 ? <p className="empty-state">No campaigns yet.</p> : <div className="record-list">
           {campaigns.map((campaign) => <article className={`campaign-record ${selectedCampaign?.campaign_id === campaign.campaign_id ? 'selected' : ''}`} key={campaign.campaign_id}>
-            <div><span className="category-tag">{campaign.status}</span><h3>{campaign.campaign_name}</h3><small>Template #{campaign.template_id}{campaign.delivery_method && ` · ${campaign.delivery_method === 'gmail' ? 'Gmail' : 'Mailpit'}`}</small></div>
+            <div><span className="category-tag">{campaign.status}</span><h3>{campaign.campaign_name}</h3><small>{templateName(campaign.template_id)}{campaign.delivery_method && ` · ${campaign.delivery_method === 'gmail' ? 'Gmail' : 'Mailpit'}`}</small></div>
             <div className="record-actions"><button className="small-button" onClick={() => openRecipients(campaign)}>Recipients & delivery</button><button className="danger-link" onClick={() => remove(campaign)}>Delete</button></div>
           </article>)}
         </div>}
@@ -252,6 +254,7 @@ export default function Campaigns({ token, onDataChange }) {
         </div>
         <div>
           <h3>Tracking links</h3>
+          {recipients.length > 0 && <p className="link-note"><Icon name="info" size={15} />Opening a tracking link yourself records a click for that person.</p>}
           {recipients.length === 0 ? <p className="empty-state">No recipients assigned.</p> : <div className="link-list">{recipients.map((recipient) => <article key={recipient.recipient_id}><div><strong>{recipient.user.name}</strong><small>{recipient.user.email}</small><code>{recipient.tracking_url}</code></div><button className="small-button" onClick={() => copyLink(recipient.tracking_url)}><Icon name="copy" size={14} />Copy link</button></article>)}</div>}
         </div>
       </div>
@@ -262,7 +265,7 @@ export default function Campaigns({ token, onDataChange }) {
           <p className={`delivery-method ${isGmail ? 'real' : ''}`}><Icon name={isGmail ? 'alert' : 'mail'} size={16} />{isGmail ? 'Gmail — real external delivery' : 'Mailpit — local test delivery'}</p>
         </div>
         {isGmail && <div className="delivery-warning real-delivery-warning"><Icon name="alert" size={18} /><div><strong>Real email delivery</strong><p>Gmail sends real external email to approved recipients. Confirm that recipients can reach your public HTTPS deployment before sending.</p></div></div>}
-        <dl className="delivery-summary"><div><dt>From</dt><dd>{delivery.from}</dd></div><div><dt>Subject</dt><dd>{delivery.subject}</dd></div><div><dt>Allowlisted</dt><dd>{delivery.allowed_recipients.length}</dd></div><div><dt>Blocked</dt><dd>{delivery.blocked_recipients.length}</dd></div></dl>
+        <dl className="delivery-summary"><div><dt>From</dt><dd>{delivery.from}</dd></div><div><dt>Subject</dt><dd>{delivery.subject}</dd></div><div><dt>Ready to send</dt><dd>{delivery.allowed_recipients.length}</dd></div><div><dt>Not approved</dt><dd>{delivery.blocked_recipients.length}</dd></div></dl>
         {isGmail && <dl className="delivery-summary"><div><dt>Campaign limit</dt><dd>{delivery.campaign_recipient_limit} recipients</dd></div><div><dt>Hourly limit</dt><dd>{delivery.hourly_delivery_limit} emails</dd></div><div><dt>Sent in the past hour</dt><dd>{delivery.hourly_delivered_count}</dd></div><div><dt>Gmail profile</dt><dd>{delivery.profile_ready ? 'Ready' : 'Not ready'}</dd></div></dl>}
         <div className="delivery-columns">
           <section className="delivery-section" aria-labelledby="approved-recipients-heading">
@@ -274,7 +277,8 @@ export default function Campaigns({ token, onDataChange }) {
             {delivery.blocked_recipients.length === 0 ? <p className="quiz-note">None blocked.</p> : <ul className="recipient-list blocked">{delivery.blocked_recipients.map((user) => <li key={user.user_id}><Icon name="block" size={15} />{user.email}</li>)}</ul>}
           </section>
         </div>
-        <section className="delivery-checks" aria-label="Blocking reasons">
+        <section className="delivery-checks" aria-labelledby="delivery-checks-heading">
+          <h3 id="delivery-checks-heading">Before sending{blockers.length > 0 && <span className="checks-count"> · {blockers.length} to fix</span>}</h3>
           {blockers.length === 0
             ? <p className="delivery-ready"><Icon name="check" size={16} />No blocking issues. Type the confirmation phrase to send.</p>
             : blockers.map(([title, detail]) => <div className="delivery-warning blocking" key={title}><Icon name="block" size={18} /><div><strong>{title}</strong><p>{detail}</p></div></div>)}
@@ -283,7 +287,9 @@ export default function Campaigns({ token, onDataChange }) {
           <h3>Confirm delivery</h3>
           <label htmlFor="send-confirmation">Type <strong>{delivery.confirmation_phrase}</strong> to confirm</label>
           <input id="send-confirmation" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" />
-          <button className="primary-button" type="button" onClick={deliver} disabled={!canSend}>{sending ? 'Sending…' : isGmail ? 'Send real Gmail emails' : 'Send to local Mailpit'}</button>
+          {/* aria-disabled keeps the button reachable so its reason is announced; deliver() refuses while !canSend and the server repeats every check. */}
+          <button className="primary-button" type="button" onClick={deliver} aria-disabled={!canSend || undefined} aria-describedby={sendReason ? 'send-reason' : undefined}>{sending ? 'Sending…' : isGmail ? 'Send real Gmail emails' : 'Send to local Mailpit'}</button>
+          {sendReason && <p className="send-reason" id="send-reason">{sendReason}</p>}
         </div>
       </div>}
     </section>}
