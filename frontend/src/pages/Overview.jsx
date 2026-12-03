@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import WorkflowMap from '../components/WorkflowMap.jsx'
-import { getCampaignQuizResults } from '../services/api.js'
+import { adminProgress } from '../components/workflows.js'
+import { getCampaignQuizResults, getSendingProfile, listTemplates, listUsers } from '../services/api.js'
 
 const BANDS = [
   ['low', 'Low'],
@@ -235,7 +236,25 @@ function CoachingPriorities({ users, method }) {
   )
 }
 
+// Loads the records the workflow guide reports on. A source that fails stays
+// undefined, so its steps show no status instead of a guess.
+function useSetupRecords(token, loadedAt) {
+  const [records, setRecords] = useState({})
+  useEffect(() => {
+    let cancelled = false
+    const settle = (promise, pick) => promise.then(pick, () => undefined)
+    Promise.all([
+      settle(listUsers(token), (result) => result.users),
+      settle(listTemplates(token), (result) => result.templates),
+      settle(getSendingProfile(token), (result) => result.profile),
+    ]).then(([users, templates, profile]) => { if (!cancelled) setRecords({ users, templates, profile }) })
+    return () => { cancelled = true }
+  }, [token, loadedAt])
+  return records
+}
+
 export default function Overview({ data, error, loading, loadedAt, onNavigate, onRefresh, token }) {
+  const records = useSetupRecords(token, loadedAt)
   const summary = data?.summary
   const people = data?.user_risks.length ?? 0
   const quizResponses = data?.campaigns.reduce((total, campaign) => total + campaign.quiz_responses, 0) ?? 0
@@ -251,6 +270,7 @@ export default function Overview({ data, error, loading, loadedAt, onNavigate, o
       </div>
       {error && <div className="dashboard-error" role="alert">Unable to load campaign analytics: {error}</div>}
       {loading && !data && <p className="loading-state" role="status">Loading campaign analytics…</p>}
+      <WorkflowMap onNavigate={onNavigate} progress={adminProgress({ ...records, summary: data?.summary })} />
       {data && <>
         <section className="kpi-grid" aria-label="Summary metrics">
           <Kpi icon="campaigns" label="Campaigns" value={summary.total_campaigns} scope={statusSummary(data.campaigns)} />
@@ -265,7 +285,6 @@ export default function Overview({ data, error, loading, loadedAt, onNavigate, o
           <CoachingPriorities users={data.user_risks} method={data.risk_method} />
         </div>
       </>}
-      <WorkflowMap onNavigate={onNavigate} />
     </section>
   )
 }

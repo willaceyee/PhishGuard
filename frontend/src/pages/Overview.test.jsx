@@ -3,7 +3,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import Overview from './Overview.jsx'
 import { getCampaignQuizResults } from '../services/api.js'
 
-vi.mock('../services/api.js', () => ({ getCampaignQuizResults: vi.fn() }))
+vi.mock('../services/api.js', () => ({
+  getCampaignQuizResults: vi.fn(),
+  listUsers: vi.fn(() => Promise.resolve({ users: [{ simulation_email_approved: true }, { simulation_email_approved: false }] })),
+  listTemplates: vi.fn(() => Promise.reject(new Error('offline'))),
+  getSendingProfile: vi.fn(() => Promise.resolve({ profile: null })),
+}))
 
 const campaign = (overrides) => ({
   campaign_id: 1, campaign_name: 'Quarterly awareness exercise', status: 'completed',
@@ -88,6 +93,19 @@ describe('Awareness overview', () => {
     await screen.findByText('4/5')
   })
 
+  it('reports workflow progress from saved records and leaves unknown steps blank', async () => {
+    render(<Overview data={data()} token="t" />)
+    const step = (name) => screen.getByRole('button', { name: new RegExp(`^Step \\d+: ${name}$`) })
+    await vi.waitFor(() => expect(step('Approve recipient emails')).toHaveAccessibleDescription('1 of 2 approved'))
+    expect(step('Add users')).toHaveAccessibleDescription('2 people added')
+    expect(step('Prepare a template')).toHaveAccessibleDescription('')
+    expect(step('Choose Mailpit or Gmail')).toHaveAccessibleDescription('Mailpit only')
+    expect(step('Assign recipients')).toHaveAccessibleDescription('3 assigned')
+    expect(step('Preview and confirm')).toHaveAccessibleDescription('')
+    expect(screen.queryByText(/You are here/)).not.toBeInTheDocument()
+    await screen.findByText('4/5')
+  })
+
   it('describes each person with recorded facts, never as safe', async () => {
     render(<Overview data={data({ user_risks: [user({ name: 'Jordan Lee', clicked_campaigns: 0, submitted_campaigns: 0, average_quiz_percentage: null })] })} token="t" />)
     const facts = screen.getByRole('list', { name: 'What was recorded for Jordan Lee' })
@@ -125,7 +143,7 @@ describe('Awareness overview', () => {
 
   it('shows empty states when there are no campaigns or assignments', () => {
     render(<Overview data={data({ campaigns: [], user_risks: [], summary: { ...data().summary, total_campaigns: 0, total_recipients: 0, unique_clicked: 0, training_completed: 0, average_quiz_percentage: null } })} token="t" />)
-    expect(screen.getByText(/No campaigns yet/)).toBeInTheDocument()
+    expect(screen.getByText(/No campaigns yet/, { selector: '.empty-state' })).toBeInTheDocument()
     expect(screen.getAllByText(/^No results\./)).toHaveLength(2)
     expect(getCampaignQuizResults).not.toHaveBeenCalled()
   })

@@ -418,6 +418,8 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
 .workflow-step[aria-current="step"] .workflow-node { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
 .workflow-step[aria-current="step"] .workflow-number { border-color: var(--accent); color: var(--accent-text); }
 .workflow-step[aria-current="step"] .workflow-label { color: var(--text); font-weight: 650; }
+.workflow-status { display: flex; align-items: center; justify-content: center; gap: .3rem; margin-top: .3rem; color: var(--muted); font-size: .8rem; font-weight: 400; }
+.workflow-status.has-record { color: var(--ok-text); }
 .workflow-step.sends .workflow-node { box-shadow: 0 0 0 3px var(--warn-bg); }
 .workflow-detail { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: .6rem 1.25rem; align-items: start; margin-top: .9rem; padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
 .workflow-detail-title { display: flex; align-items: baseline; gap: .6rem; grid-column: 1 / -1; margin: 0; }
@@ -456,7 +458,8 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
   .workflow-phase-start::before { content: attr(data-phase); display: block; margin: .7rem 0 .15rem .4rem; color: var(--muted); font-size: .85rem; font-weight: 650; }
   .workflow-phase-start::after { top: calc(52px + 1.5rem) !important; }
   .workflow-step { flex-direction: row; gap: .8rem; padding: .35rem .35rem; text-align: left; }
-  .workflow-label { max-width: none; font-size: .92rem; }
+  .workflow-label { max-width: none; font-size: .95rem; }
+  .workflow-status { justify-content: flex-start; }
   .workflow-detail { position: relative; z-index: 1; grid-template-columns: 1fr; margin: .25rem 0 .6rem 3.4rem; padding: .85rem .9rem; }
   .workflow-detail-title span { display: none; }
 }

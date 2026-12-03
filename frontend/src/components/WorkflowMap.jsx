@@ -54,7 +54,7 @@ function StepDetail({ workflow, index, onNavigate, onMove }) {
   )
 }
 
-export default function WorkflowMap({ onNavigate }) {
+export default function WorkflowMap({ onNavigate, progress }) {
   const [hidden, setHidden] = useState(readHidden)
   const [workflowIndex, setWorkflowIndex] = useState(0)
   const [stepIndex, setStepIndex] = useState(0)
@@ -131,14 +131,20 @@ export default function WorkflowMap({ onNavigate }) {
         <ol className="workflow-steps" aria-label={`${workflow.tab} steps`} style={{ '--workflow-steps': count }}>
           {workflow.steps.map((step, index) => {
             const current = index === stepIndex
+            const status = workflow.id === 'admin' ? progress?.[index] : null
+            const statusId = `workflow-status-${workflow.id}-${index}`
             return (
               <li key={step.label} className={phaseStarts[index] ? 'workflow-phase-start' : undefined} data-phase={phaseStarts[index]}>
                 <button ref={(node) => { steps.current[index] = node }} type="button"
-                  className={`workflow-step ${step.sends ? 'sends' : ''}`} aria-current={current ? 'step' : undefined} aria-label={`Step ${index + 1}: ${step.label}`}
+                  className={`workflow-step ${step.sends ? 'sends' : ''}`} aria-current={current ? 'step' : undefined} aria-label={`Step ${index + 1}: ${step.label}`} aria-describedby={status ? statusId : undefined}
                   aria-controls={`workflow-detail-${workflow.id}`} tabIndex={current ? 0 : -1}
                   onClick={() => selectStep(index)} onKeyDown={onStepKey}>
                   <span className="workflow-node"><Icon name={step.icon} size={20} /><span className="workflow-number" aria-hidden="true">{index + 1}</span></span>
-                  <span className="workflow-label">{step.label}</span>
+                  <span className="workflow-label">{step.label}
+                    {status && <span className={`workflow-status ${status.done ? 'has-record' : ''}`} id={statusId}>
+                      {status.done != null && <Icon name={status.done ? 'check' : 'circle'} size={14} />}{status.text}
+                    </span>}
+                  </span>
                 </button>
                 {compact && current && detail}
               </li>

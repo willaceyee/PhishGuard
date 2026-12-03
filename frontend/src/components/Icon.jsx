@@ -26,6 +26,7 @@ const paths = {
   factors: <path d="M4 6h10M4 12h16M4 18h7" />,
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8v.01" /></>,
+  circle: <circle cx="12" cy="12" r="8" />,
   chevronLeft: <path d="m15 6-6 6 6 6" />,
   chevronRight: <path d="m9 6 6 6-6 6" />,
 }

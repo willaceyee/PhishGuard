@@ -11,7 +11,7 @@ export const PAGE_LABELS = {
 export const WORKFLOWS = [
   {
     id: 'admin', tab: 'Run a simulation', icon: 'campaigns',
-    summary: 'Eight steps for administrators, from adding people to reviewing results.',
+    summary: 'Eight steps for administrators, from adding people to reviewing results. Steps 1–4 can be done in any order, except that approving needs users first.',
     actor: 'What you do',
     phases: [['Prepare', 4], ['Launch', 3], ['Learn', 1]],
     steps: [
@@ -91,3 +91,24 @@ export const WORKFLOWS = [
     ],
   },
 ]
+
+const count = (n, word, plural = `${word}s`) => `${n} ${n === 1 ? word : plural}`
+
+// Status for each "Run a simulation" step, read from saved records only.
+// done is true or false where the record answers "has this happened?", and null
+// where a step has no completion (choosing delivery, sending, reviewing).
+// A source that failed to load gives no status rather than a guess.
+export function adminProgress({ users, templates, profile, summary }) {
+  const approved = users?.filter((user) => user.simulation_email_approved).length
+  const fact = (value, done, text) => (value === undefined ? null : { done, text })
+  return [
+    fact(users, users?.length > 0, users && (users.length ? `${count(users.length, 'person', 'people')} added` : 'No users yet')),
+    fact(users, approved > 0, users && `${approved} of ${users.length} approved`),
+    fact(templates, templates?.length > 0, templates && (templates.length ? count(templates.length, 'template') : 'No templates yet')),
+    fact(profile, null, profile?.enabled ? 'Mailpit or Gmail' : profile ? 'Mailpit; Gmail not enabled' : 'Mailpit only'),
+    fact(summary, summary?.total_campaigns > 0, summary && (summary.total_campaigns ? count(summary.total_campaigns, 'campaign') : 'No campaigns yet')),
+    fact(summary, summary?.total_recipients > 0, summary && (summary.total_recipients ? `${summary.total_recipients} assigned` : 'None assigned yet')),
+    null,
+    null,
+  ]
+}
