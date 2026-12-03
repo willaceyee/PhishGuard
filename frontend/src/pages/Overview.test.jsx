@@ -128,16 +128,15 @@ describe('Awareness overview', () => {
     await screen.findByText('4/5')
   })
 
-  it('keeps the coaching list short with a labelled control to show everyone', async () => {
-    const many = Array.from({ length: 7 }, (_, index) => user({ user_id: index + 1, name: `Person ${index + 1}` }))
+  it('keeps every coaching card, in risk order, inside one labelled focusable scroll region', async () => {
+    const many = Array.from({ length: 30 }, (_, index) => user({ user_id: index + 1, name: `Person ${index + 1}`, risk_score: 90 - index }))
     render(<Overview data={data({ user_risks: many })} token="t" />)
-    const list = screen.getByRole('heading', { name: 'Coaching priorities' }).closest('section').querySelector('ol')
-    expect(list.children).toHaveLength(5)
-    const toggle = screen.getByRole('button', { name: 'Show all 7 people' })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(toggle)
-    expect(list.children).toHaveLength(7)
-    expect(screen.getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true')
+    const region = screen.getByRole('region', { name: 'Coaching priorities, 30 people' })
+    expect(region).toHaveAttribute('tabindex', '0')
+    expect(region).not.toContainElement(screen.getByRole('heading', { name: 'Coaching priorities' }))
+    const names = [...region.querySelector('ol').children].map((item) => item.querySelector('strong').textContent)
+    expect(names).toEqual(many.map((item) => item.name))
+    expect(region).not.toContainElement(screen.getByText('How risk scores are calculated'))
     await screen.findByText('4/5')
   })
 

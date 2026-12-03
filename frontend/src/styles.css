@@ -196,6 +196,8 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
 .quiz-note { color: var(--muted); font-size: .88rem; }
 
 /* Coaching */
+/* Only the Overview coaching cards scroll; short lists keep their natural height. */
+.coaching-scroll { max-height: min(34rem, 70vh); overflow-y: auto; padding-right: .35rem; border-radius: var(--radius); scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 .coaching-list { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }
 .coaching-item { padding: .8rem .9rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 .coaching-top { display: flex; align-items: center; gap: .65rem; }

@@ -10,7 +10,6 @@ const BANDS = [
   ['high', 'High'],
 ]
 const bandLabel = Object.fromEntries(BANDS)
-const COACHING_PREVIEW = 5
 
 const share = (part, whole) => (whole ? Math.round((part / whole) * 100) : null)
 const plural = (count, word, pluralWord = `${word}s`) => `${count} ${count === 1 ? word : pluralWord}`
@@ -238,16 +237,16 @@ function personFacts(user) {
 }
 
 function CoachingPriorities({ users, method }) {
-  const [expanded, setExpanded] = useState(false)
-  const shown = expanded ? users : users.slice(0, COACHING_PREVIEW)
   return (
     <section className="panel coaching-panel" aria-labelledby="coaching-heading">
       <div className="panel-heading">
         <div><h2 id="coaching-heading">Coaching priorities</h2><p className="panel-scope">Highest risk score first · all campaigns</p></div>
       </div>
       {users.length === 0 ? <p className="empty-state">No results. Risk scores appear after recipients are assigned to a campaign.</p> : <>
+        {/* Only the cards scroll; tabIndex lets keyboard users focus and scroll the region. */}
+        <div className="coaching-scroll" role="region" aria-label={`Coaching priorities, ${plural(users.length, 'person', 'people')}`} tabIndex={0}>
         <ol className="coaching-list">
-          {shown.map((user) => <li key={user.user_id} className="coaching-item">
+          {users.map((user) => <li key={user.user_id} className="coaching-item">
             <div className="coaching-top">
               <span className="coaching-avatar" aria-hidden="true"><Icon name="account" size={20} /></span>
               <div className="coaching-name"><strong>{user.name}</strong><span>{user.department || 'No department'} · {plural(user.campaigns_assessed, 'campaign')}</span></div>
@@ -261,7 +260,7 @@ function CoachingPriorities({ users, method }) {
             <ul className="coaching-facts" aria-label={`What was recorded for ${user.name}`}>{personFacts(user).map(([icon, text]) => <li key={text}><Icon name={icon} size={14} />{text}</li>)}</ul>
           </li>)}
         </ol>
-        {users.length > COACHING_PREVIEW && <button type="button" className="text-button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{expanded ? 'Show fewer' : `Show all ${users.length} people`}</button>}
+        </div>
         {method && <details className="method-note">
           <summary>How risk scores are calculated</summary>
           <p>Per campaign: click {method.weights.clicked}, simulated submission {method.weights.submitted}, incomplete training {method.weights.training_incomplete}, and quiz gap up to {method.weights.quiz_gap_maximum} points. A person’s score is the mean across their campaigns. High is {method.high_threshold} or more; Medium is {method.medium_threshold}–{method.high_threshold - 1}.</p>
