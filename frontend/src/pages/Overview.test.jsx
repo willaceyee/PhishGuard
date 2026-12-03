@@ -128,6 +128,25 @@ describe('Awareness overview', () => {
     await screen.findByText('4/5')
   })
 
+  it('labels each panel scope and explains rounded risk shares from the stored formula', async () => {
+    const bands = ['low', 'medium', 'medium', 'medium', 'medium', 'high']
+    render(<Overview data={data({ user_risks: bands.map((risk_band, index) => user({ user_id: index + 1, name: `P${index}`, risk_band })) })} token="t" />)
+    const risk = screen.getByRole('heading', { name: 'Risk distribution' }).closest('section')
+    expect(risk).toHaveTextContent('All campaigns · 6 people')
+    expect(risk).toHaveTextContent('Percentages rounded, so they total 101%.')
+    expect(risk).toHaveTextContent('High 60–100, Medium 30–59, Low 0–29')
+    expect(screen.getByRole('heading', { name: 'Quarterly awareness exercise' }).closest('section')).toHaveTextContent('Selected campaign · completed')
+    expect(screen.getByRole('heading', { name: 'Coaching priorities' }).closest('section')).toHaveTextContent('All campaigns · highest risk score first')
+    await screen.findByText('4/5')
+  })
+
+  it('omits the rounding note when the shares total 100%', async () => {
+    const bands = ['low', 'medium', 'high', 'high']
+    render(<Overview data={data({ user_risks: bands.map((risk_band, index) => user({ user_id: index + 1, name: `P${index}`, risk_band })) })} token="t" />)
+    expect(screen.queryByText(/Percentages rounded/)).not.toBeInTheDocument()
+    await screen.findByText('4/5')
+  })
+
   it('keeps every coaching card, in risk order, inside one labelled focusable scroll region', async () => {
     const many = Array.from({ length: 30 }, (_, index) => user({ user_id: index + 1, name: `Person ${index + 1}`, risk_score: 90 - index }))
     render(<Overview data={data({ user_risks: many })} token="t" />)

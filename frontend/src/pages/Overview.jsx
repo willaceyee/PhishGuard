@@ -43,7 +43,7 @@ function arcPath(cx, cy, outer, inner, start, end) {
   return `M${x1} ${y1}A${outer} ${outer} 0 ${large} 1 ${x2} ${y2}L${x3} ${y3}A${inner} ${inner} 0 ${large} 0 ${x4} ${y4}Z`
 }
 
-function RiskDistribution({ users }) {
+function RiskDistribution({ users, method }) {
   const counts = Object.fromEntries(BANDS.map(([band]) => [band, users.filter((user) => user.risk_band === band).length]))
   const total = users.length
   const size = 180
@@ -58,10 +58,12 @@ function RiskDistribution({ users }) {
     return { band, label, start, end: cursor, percent: share(counts[band], total) }
   })
 
+  const roundedTotal = BANDS.reduce((sum, [band]) => sum + share(counts[band], total), 0)
+
   return (
     <section className="panel risk-panel" aria-labelledby="risk-heading">
       <div className="panel-heading">
-        <div><h2 id="risk-heading">Risk distribution</h2><p className="panel-scope">People across all campaigns</p></div>
+        <div><h2 id="risk-heading">Risk distribution</h2><p className="panel-scope">All campaigns · {plural(total, 'person', 'people')}</p></div>
       </div>
       {total === 0 ? <p className="empty-state">No results. Risk bands appear after recipients are assigned to a campaign.</p> : <>
         <div className="donut-wrap">
@@ -81,6 +83,7 @@ function RiskDistribution({ users }) {
           </svg>
         </div>
         <ul className="risk-legend">
+          <li className="legend-head" aria-hidden="true"><span /><span>Band</span><span>Share</span><span>People</span></li>
           {BANDS.map(([band, label]) => <li key={band}>
             <span className={`swatch risk-fill-${band}`} aria-hidden="true" />
             <span>{label}</span>
@@ -88,6 +91,10 @@ function RiskDistribution({ users }) {
             <strong>{counts[band]}</strong>
           </li>)}
         </ul>
+        <div className="risk-notes">
+          {roundedTotal !== 100 && <p>Percentages rounded, so they total {roundedTotal}%.</p>}
+          {method && <p>Bands use each person’s mean risk score across their campaigns: High {method.high_threshold}–100, Medium {method.medium_threshold}–{method.high_threshold - 1}, Low 0–{method.medium_threshold - 1}. Points come from clicking the link, continuing on the practice page, incomplete training and quiz gaps.</p>}
+        </div>
       </>}
     </section>
   )
@@ -185,7 +192,7 @@ function CampaignOutcomes({ campaigns, token }) {
   return (
     <section className="panel outcomes-panel" aria-labelledby="outcomes-heading">
       <div className="panel-heading">
-        <div><h2 id="outcomes-heading">{campaign.campaign_name}</h2><p className="panel-scope">Campaign outcomes · <span className="status-text">{campaign.status}</span></p></div>
+        <div><h2 id="outcomes-heading">{campaign.campaign_name}</h2><p className="panel-scope">Selected campaign · <span className="status-text">{campaign.status}</span></p></div>
         {campaigns.length > 1 && <div className="campaign-select">
           <label htmlFor="overview-campaign">Campaign</label>
           <select id="overview-campaign" value={campaign.campaign_id} onChange={(event) => setSelectedId(Number(event.target.value))}>
@@ -240,7 +247,7 @@ function CoachingPriorities({ users, method }) {
   return (
     <section className="panel coaching-panel" aria-labelledby="coaching-heading">
       <div className="panel-heading">
-        <div><h2 id="coaching-heading">Coaching priorities</h2><p className="panel-scope">Highest risk score first · all campaigns</p></div>
+        <div><h2 id="coaching-heading">Coaching priorities</h2><p className="panel-scope">All campaigns · highest risk score first</p></div>
       </div>
       {users.length === 0 ? <p className="empty-state">No results. Risk scores appear after recipients are assigned to a campaign.</p> : <>
         {/* Only the cards scroll; tabIndex lets keyboard users focus and scroll the region. */}
@@ -328,7 +335,7 @@ export default function Overview({ data, error, loading, loadedAt, onNavigate, o
           <Kpi icon="quiz" label="Average quiz" value={summary.average_quiz_percentage == null ? 'Unavailable' : `${summary.average_quiz_percentage}%`} scope={quizResponses ? `Across ${plural(quizResponses, 'quiz response')} after acceptance` : 'No quiz responses after acceptance'} />
         </section>
         <div className="overview-grid">
-          <RiskDistribution users={data.user_risks} />
+          <RiskDistribution users={data.user_risks} method={data.risk_method} />
           <CampaignOutcomes campaigns={data.campaigns} token={token} />
           <CoachingPriorities users={data.user_risks} method={data.risk_method} />
         </div>

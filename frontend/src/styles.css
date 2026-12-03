@@ -153,8 +153,14 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
 .donut-label { fill: #0a1120; font-size: 12.5px; font-weight: 750; text-anchor: middle; }
 .donut-total { fill: var(--text); font-size: 30px; font-weight: 750; text-anchor: middle; }
 .donut-caption { fill: var(--text-2); font-size: 12px; text-anchor: middle; }
-.risk-legend { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }
-.risk-legend li { display: grid; grid-template-columns: 14px 1fr auto 2.2rem; align-items: center; gap: .65rem; font-size: .95rem; }
+.risk-legend { display: grid; grid-template-columns: 14px 1fr 3rem 2.2rem; align-items: center; gap: .55rem .65rem; margin: 0; padding: 0; list-style: none; font-size: .95rem; }
+/* Rows share the list's grid, so shares and counts line up as columns. */
+.risk-legend li { display: contents; }
+.legend-head span { color: var(--muted); font-size: .76rem; }
+.legend-head span:nth-child(n+3), .risk-legend .legend-share { text-align: right; }
+.risk-notes { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .8rem; line-height: 1.5; }
+.risk-notes:empty { display: none; }
+.risk-notes p + p { margin-top: .4rem; }
 .swatch { width: 14px; height: 14px; border-radius: 3px; }
 .legend-share { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
 .risk-legend strong { text-align: right; font-variant-numeric: tabular-nums; }
@@ -353,6 +359,12 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
 .login-visual p { color: var(--text-2); font-size: 1rem; line-height: 1.6; }
 
 /* Responsive */
+/* One shared row on wide screens: the tallest content sets the height and only the coaching cards fill the rest. */
+@media (min-width: 1361px) {
+  .overview-grid { align-items: stretch; }
+  .overview-grid > .panel { display: flex; flex-direction: column; }
+  .coaching-panel .coaching-scroll { flex: 1 1 0; height: 0; min-height: 14rem; max-height: none; }
+}
 @media (max-width: 1360px) {
   .nav-item { padding: .5rem .6rem; }
   .overview-grid { grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); grid-template-areas: "outcomes coaching" "outcomes risk"; }
