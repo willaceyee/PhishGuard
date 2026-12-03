@@ -226,7 +226,7 @@ function CoachingPriorities({ users, method }) {
             <ul className="coaching-facts" aria-label={`What was recorded for ${user.name}`}>{personFacts(user).map(([icon, text]) => <li key={text}><Icon name={icon} size={14} />{text}</li>)}</ul>
           </li>)}
         </ol>
-        {users.length > COACHING_PREVIEW && <button type="button" className="text-button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{expanded ? 'Show fewer' : `Show all ${users.length}`}</button>}
+        {users.length > COACHING_PREVIEW && <button type="button" className="text-button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{expanded ? 'Show fewer' : `Show all ${users.length} people`}</button>}
         {method && <details className="method-note">
           <summary>How risk scores are calculated</summary>
           <p>Per campaign: click {method.weights.clicked}, simulated submission {method.weights.submitted}, incomplete training {method.weights.training_incomplete}, and quiz gap up to {method.weights.quiz_gap_maximum} points. A person’s score is the mean across their campaigns. High is {method.high_threshold} or more; Medium is {method.medium_threshold}–{method.high_threshold - 1}.</p>
@@ -253,6 +253,16 @@ function useSetupRecords(token, loadedAt) {
   return records
 }
 
+// The guide sits below the analytics; move focus with the scroll so keyboard
+// and screen-reader users land on it too.
+function jumpToGuide(event) {
+  const guide = document.getElementById('workflow-guide')
+  if (!guide) return
+  event.preventDefault()
+  guide.scrollIntoView({ block: 'start' })
+  guide.focus({ preventScroll: true })
+}
+
 export default function Overview({ data, error, loading, loadedAt, onNavigate, onRefresh, token }) {
   const records = useSetupRecords(token, loadedAt)
   const summary = data?.summary
@@ -265,12 +275,12 @@ export default function Overview({ data, error, loading, loadedAt, onNavigate, o
         <div>
           <h1 id="page-title">Awareness overview</h1>
           <p className="page-subtitle">All campaigns{loadedAt && <> · Updated <time dateTime={loadedAt.toISOString()}>{loadedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time></>}</p>
+          <a className="guide-link" href="#workflow-guide" onClick={jumpToGuide}>New here? See the workflow</a>
         </div>
         {onRefresh && <button type="button" className="secondary-button compact" onClick={() => { if (!loading) onRefresh() }} aria-disabled={loading || undefined}><Icon name="refresh" size={16} />{loading ? 'Refreshing…' : 'Refresh'}</button>}
       </div>
       {error && <div className="dashboard-error" role="alert">Unable to load campaign analytics: {error}</div>}
       {loading && !data && <p className="loading-state" role="status">Loading campaign analytics…</p>}
-      <WorkflowMap onNavigate={onNavigate} progress={adminProgress({ ...records, summary: data?.summary })} />
       {data && <>
         <section className="kpi-grid" aria-label="Summary metrics">
           <Kpi icon="campaigns" label="Campaigns" value={summary.total_campaigns} scope={statusSummary(data.campaigns)} />
@@ -285,6 +295,7 @@ export default function Overview({ data, error, loading, loadedAt, onNavigate, o
           <CoachingPriorities users={data.user_risks} method={data.risk_method} />
         </div>
       </>}
+      <WorkflowMap onNavigate={onNavigate} progress={adminProgress({ ...records, summary: data?.summary })} />
     </section>
   )
 }

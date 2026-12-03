@@ -106,6 +106,31 @@ describe('Awareness overview', () => {
     await screen.findByText('4/5')
   })
 
+  it('puts analytics first and links to the guide below them', async () => {
+    const { container } = render(<Overview data={data()} token="t" />)
+    const order = [...container.querySelectorAll('.kpi-grid, .overview-grid, #workflow-guide')].map((node) => node.className.split(' ')[0])
+    expect(order).toEqual(['kpi-grid', 'overview-grid', 'workflow-map'])
+    const link = screen.getByRole('link', { name: 'New here? See the workflow' })
+    expect(link).toHaveAttribute('href', '#workflow-guide')
+    Element.prototype.scrollIntoView = vi.fn()
+    fireEvent.click(link)
+    expect(document.activeElement).toBe(container.querySelector('#workflow-guide'))
+    await screen.findByText('4/5')
+  })
+
+  it('keeps the coaching list short with a labelled control to show everyone', async () => {
+    const many = Array.from({ length: 7 }, (_, index) => user({ user_id: index + 1, name: `Person ${index + 1}` }))
+    render(<Overview data={data({ user_risks: many })} token="t" />)
+    const list = screen.getByRole('heading', { name: 'Coaching priorities' }).closest('section').querySelector('ol')
+    expect(list.children).toHaveLength(5)
+    const toggle = screen.getByRole('button', { name: 'Show all 7 people' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(list.children).toHaveLength(7)
+    expect(screen.getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true')
+    await screen.findByText('4/5')
+  })
+
   it('describes each person with recorded facts, never as safe', async () => {
     render(<Overview data={data({ user_risks: [user({ name: 'Jordan Lee', clicked_campaigns: 0, submitted_campaigns: 0, average_quiz_percentage: null })] })} token="t" />)
     const facts = screen.getByRole('list', { name: 'What was recorded for Jordan Lee' })
