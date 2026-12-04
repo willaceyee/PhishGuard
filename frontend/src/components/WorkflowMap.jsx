@@ -23,12 +23,12 @@ function useCompact() {
   return compact
 }
 
-function StepDetail({ workflow, index, onNavigate, onMove }) {
+function StepDetail({ workflow, index, onNavigate, onMove, sizer = false }) {
   const step = workflow.steps[index]
   const count = workflow.steps.length
   const target = step.page && onNavigate
   return (
-    <div className="workflow-detail" id={`workflow-detail-${workflow.id}`} aria-live="polite">
+    <div className={`workflow-detail${sizer ? ' workflow-detail-sizer' : ''}`} {...(sizer ? { 'aria-hidden': true, inert: true } : { id: `workflow-detail-${workflow.id}`, 'aria-live': 'polite' })}>
       <p className="workflow-detail-title"><strong>{step.label}</strong><span>Step {index + 1} of {count}</span></p>
       <div className="workflow-detail-part">
         <h3><Icon name="arrow" size={14} />{workflow.actor}</h3>
@@ -151,7 +151,11 @@ export default function WorkflowMap({ onNavigate, progress }) {
             )
           })}
         </ol>
-        {!compact && detail}
+        {/* Invisible copies of every step share the grid cell, so the box is always as tall as the longest step and never jumps. */}
+        {!compact && <div className="workflow-detail-stack">
+          {WORKFLOWS.flatMap((item) => item.steps.map((_, index) => <StepDetail key={`${item.id}-${index}`} workflow={item} index={index} onNavigate={onNavigate} onMove={() => {}} sizer />))}
+          {detail}
+        </div>}
       </div>}
     </section>
   )

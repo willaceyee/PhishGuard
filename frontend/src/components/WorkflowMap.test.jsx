@@ -4,12 +4,23 @@ import WorkflowMap from './WorkflowMap.jsx'
 import { WORKFLOWS } from './workflows.js'
 
 const stepButton = (name) => screen.getByRole('button', { name: new RegExp(`^Step \\d+: ${name}$`) })
-const detail = () => document.querySelector('.workflow-detail')
+const detail = () => document.querySelector('.workflow-detail:not(.workflow-detail-sizer)')
 
 beforeEach(() => localStorage.clear())
 afterEach(() => cleanup())
 
 describe('Workflow map', () => {
+  it('reserves the tallest step with hidden, inert copies so the panel never resizes', () => {
+    render(<WorkflowMap onNavigate={vi.fn()} />)
+    const copies = document.querySelectorAll('.workflow-detail-sizer')
+    expect(copies).toHaveLength(WORKFLOWS.reduce((total, item) => total + item.steps.length, 0))
+    copies.forEach((copy) => {
+      expect(copy).toHaveAttribute('aria-hidden', 'true')
+      expect(copy).toHaveAttribute('inert')
+    })
+    expect(screen.getAllByRole('button', { name: 'Next step' })).toHaveLength(1)
+  })
+
   it('shows the eight administrator steps in order with the first one selected', () => {
     render(<WorkflowMap onNavigate={vi.fn()} />)
     const steps = within(screen.getByRole('list', { name: 'Run a simulation steps' })).getAllByRole('button')

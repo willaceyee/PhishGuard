@@ -449,7 +449,11 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
 .workflow-status { display: flex; align-items: center; justify-content: center; gap: .3rem; margin-top: .3rem; color: var(--muted); font-size: .8rem; font-weight: 400; }
 .workflow-status.has-record { color: var(--ok-text); }
 .workflow-step.sends .workflow-node { box-shadow: 0 0 0 3px var(--warn-bg); }
-.workflow-detail { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: .6rem 1.25rem; align-items: start; margin-top: .9rem; padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+/* Fixed action column, so paging through steps never shifts the columns. */
+.workflow-detail { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) 18rem; gap: .6rem 1.25rem; align-items: start; margin-top: .9rem; padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.workflow-detail-stack { display: grid; margin-top: .9rem; }
+.workflow-detail-stack > .workflow-detail { grid-area: 1 / 1; margin-top: 0; }
+.workflow-detail-sizer { visibility: hidden; }
 .workflow-detail-title { display: flex; align-items: baseline; gap: .6rem; grid-column: 1 / -1; margin: 0; }
 .workflow-detail-title strong { font-size: 1rem; }
 .workflow-detail-title span { color: var(--muted); font-size: .82rem; }
