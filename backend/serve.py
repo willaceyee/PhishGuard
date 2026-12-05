@@ -18,6 +18,8 @@ if os.getenv("FLASK_DEBUG") == "1":
     raise SystemExit("Refusing to serve with FLASK_DEBUG=1.")
 
 app = create_app()
+for line in app.config["SECRETS_REPORT"]:
+    print(line)
 print(f"Admin and API (this computer only): http://127.0.0.1:{args.admin_port}")
 print(f"Recipient pages only (tunnel target): http://127.0.0.1:{args.public_port}")
 print(f"PUBLIC_BASE_URL={app.config['PUBLIC_BASE_URL']}  MAIL_DELIVERY_ENABLED={app.config['MAIL_DELIVERY_ENABLED']}")

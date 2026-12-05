@@ -1,3 +1,5 @@
+import os
+
 from flask import Flask
 from flask_cors import CORS
 from sqlalchemy import inspect, text
@@ -8,6 +10,15 @@ from app.extensions import db, jwt
 def create_app(config_object="config.Config"):
     app = Flask(__name__)
     app.config.from_object(config_object)
+    if not app.config.get("TESTING"):
+        from app.app_secrets import resolve_secrets
+
+        values, report = resolve_secrets(os.environ, app.instance_path)
+        app.config.update(values)
+        app.config["SECRETS_REPORT"] = report
+        for line in report:
+            if "WARNING" in line:
+                app.logger.warning(line)
     CORS(app, resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}})
     db.init_app(app)
     jwt.init_app(app)

@@ -1,6 +1,6 @@
 # Security hardening proposal (before further public testing)
 
-Status: proposal only. Nothing here is implemented yet. Each item needs approval before work starts.
+Status: item 2 approved and implemented (`app/app_secrets.py`). Items 1 and 3 are proposals; each needs approval before work starts.
 
 ## Context
 
@@ -34,7 +34,12 @@ but it is unprotected on port 5000 and would be exposed by any setup that publis
 `config.py` falls back to a default written in the code. The public test used random keys created in the
 terminal; they disappear when that terminal closes. Nothing in the app reads `.env` automatically.
 
-**Proposal.**
+**Implemented.** Precedence outside tests: a valid environment value overrides the stored key; a
+placeholder, the old code default or a value under 32 characters is ignored with a warning; otherwise the
+stored key is used; with neither, the app refuses to start. Test configurations use fixed test values and never
+read or write the file. Create the file once with `python -m app.app_secrets --init`, which refuses to overwrite.
+
+**Original proposal.**
 - Store the two keys in a git-ignored file outside version control, for example `backend/instance/secrets.env`
   (`backend/instance/` is already ignored). A one-off script generates them with `secrets.token_urlsafe(48)`,
   writes the file, and prints only "created", never the values.

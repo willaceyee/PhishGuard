@@ -9,8 +9,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 class Config:
-    SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me-before-deployment-2026")
-    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", SECRET_KEY)
+    # Resolved in create_app from the environment or instance/secrets.env; see app/app_secrets.py.
+    SECRET_KEY = None
+    JWT_SECRET_KEY = None
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
     SQLALCHEMY_DATABASE_URI = os.getenv(
         "DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/phishguard"
@@ -53,6 +54,7 @@ class Config:
 class TestConfig(Config):
     TESTING = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    SECRET_KEY = "test-app-secret-key-longer-than-thirty-two-bytes"
     JWT_SECRET_KEY = "test-secret-key-longer-than-thirty-two-bytes"
     PUBLIC_BASE_URL = "http://localhost"
     MAIL_DELIVERY_ENABLED = True
