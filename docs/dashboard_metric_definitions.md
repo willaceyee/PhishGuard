@@ -1,10 +1,13 @@
-# Dashboard metric definitions (revision 3)
+# Dashboard metric definitions (revision 4)
 
 Status: approved direction with two clarifications (delivery issues,
 training completion); implemented on `feature/dashboard-metric-definitions`. The current
 dashboard divides every outcome by assigned recipients (review finding 2).
 This document defines each metric, its population and its limits before that
 behaviour changes. The risk score (review finding 1) is out of scope.
+
+Revision 4 (branch `feature/immediate-awareness-flow`) adds the two campaign
+flows: see "Campaign flows" below. Every other definition is unchanged.
 
 ## What the records can and cannot show
 
@@ -13,7 +16,8 @@ These facts come from the current code, not from assumptions:
 | Record | What it holds | Limit |
 |---|---|---|
 | `campaign_recipients` | One row per person per campaign (unique pair). | None for counting. |
-| `tracking_events` | One row per event, with `occurred_at` set by the application server clock. Types used here: `email_delivered`, `email_failed`, `link_clicked`, `form_submitted`, `training_viewed`, `quiz_completed`. Repeated clicks add more rows. | See "Timing" below. |
+| `campaigns.participant_flow` | `legacy_continuation` or `immediate_awareness`, fixed per campaign. Campaigns that existed before revision 4 were set to `legacy_continuation` by `upgrade-db`; new campaigns default to `immediate_awareness`. | No per-person flow: everyone in a campaign gets the same pages. |
+| `tracking_events` | One row per event, with `occurred_at` set by the application server clock. Types used here: `email_delivered`, `email_failed`, `link_clicked`, `landing_viewed`, `form_submitted`, `training_viewed`, `quiz_completed`. Repeated clicks add more rows. | See "Timing" below. |
 | `email_delivered` | Written after the mail server (Mailpit or Gmail SMTP) accepts one message. | Acceptance is not inbox delivery. |
 | `email_failed` | Written when a send batch stops on a connection or SMTP error, for the failing recipient **and every recipient after it in that batch** (`send_campaign` in `backend/app/email_delivery.py`). | It is not a record of a failed attempt: an assignment may never have been attempted. Records cannot tell the two apart. |
 | `training_results` | One row per assignment, created when the lesson page is opened. `completed` becomes true only in `submit_quiz` (`backend/app/training.py`); `completed_at` is overwritten on every submission. | There is no lesson-completion event. "Training completed" means "quiz submitted". |
@@ -105,6 +109,45 @@ For **Failed** and **Not sent** assignments, any outcome is shown as
   testing the link produces the same record. Scanner activity cannot
   currently be separated from human activity.
 
+## Campaign flows
+
+Each campaign records which pages a recipient sees after clicking.
+
+| | Legacy practice page (`legacy_continuation`) | Immediate awareness page (`immediate_awareness`) |
+|---|---|---|
+| After the click | A simulated "verify your account" practice page with a continue button | An awareness page that says the email was a practice phishing email and explains warning signs |
+| Next step | Continue (POST `/simulation/<token>/submit`), then the lesson and quiz | A link straight to the lesson and quiz |
+| Events, in order | `link_clicked`, `landing_viewed`, `form_submitted`, `training_viewed`, `quiz_completed` | `link_clicked`, `landing_viewed`, `training_viewed`, `quiz_completed` |
+| "Continued on the practice page" | Counted | **Not applicable**: the step does not exist |
+
+The old submission endpoint still answers for every campaign, so links
+in emails already sent keep working. Only legacy-flow campaigns count a
+`form_submitted` event as a continuation.
+
+What each event shows, and what it does not:
+
+- `link_clicked`: the server received a request for the tracking link. Mail
+  security scanners and link previews can produce the same request.
+- `landing_viewed`, `training_viewed`: the server received a request for the
+  page and sent it. They do not prove the page was displayed, or read.
+- `quiz_completed`: the quiz form was submitted. This is recorded activity, not
+  proof that a person took the quiz; automated tools can also submit forms.
+
+Each step is a separate event, so a click is never counted as a page view
+and a page view is never counted as quiz completion.
+
+### Risk score across flows
+
+The risk weights are unchanged: click 25, simulated submission 45,
+incomplete training 20, quiz gap up to 10. Changing them needs a separate
+proposal. For an immediate-awareness assignment the submission factor is
+**not applicable** (0 points, marked `applicable: false`), so its score
+cannot exceed 55 and cannot reach High (60 or more). Each person's score
+carries a `score_basis`: `legacy_continuation`, `immediate_awareness` or
+`mixed`. The dashboard states how many people have awareness-only or mixed
+scores and says to compare scores only within the same flow. Historical
+legacy scores are calculated as before.
+
 ## Metrics
 
 | Metric | Numerator | Denominator | Shown as |
@@ -113,7 +156,7 @@ For **Failed** and **Not sent** assignments, any outcome is shown as
 | Delivery issues | Delivery-issue assignments | Assigned | "1 of 3 assignments" |
 | Not sent | Not-sent assignments | Assigned | "1 of 3 assignments" |
 | Clicked | Accepted assignments with a click after acceptance | Accepted | "2 of 3 accepted (67%)" |
-| Continued on the practice page | Accepted assignments with a submission after acceptance | Accepted | "1 of 3 accepted (33%)" |
+| Continued on the practice page | Accepted legacy-flow assignments with a submission after acceptance | Accepted legacy-flow assignments | "1 of 3 accepted (33%)"; "Not applicable" for an immediate-awareness campaign |
 | Training completed (quiz submitted) | Accepted assignments with a `quiz_completed` event at or after acceptance | Accepted | "2 of 3 accepted (67%)" |
 | Quiz responses | Same assignments, with a stored quiz result | Accepted | "2 responses" |
 | Average quiz score | Mean of the latest stored scores of those responses | Number of responses | "90% across 2 responses (latest score each)" |
@@ -130,6 +173,11 @@ Separate notices (never in a rate):
   `null`, and the interface shows "No emails accepted yet", never 0%.
 - With no quiz responses, the average is unavailable ("No quiz responses"). A
   missing quiz result is never a score of zero.
+- For a campaign without a practice-page step, the continuation rate is **not
+  applicable**. The API returns `submission_rate: null` with
+  `continuation.applicable: false`, and the interface shows "Not applicable",
+  never 0%. Across campaigns, the continuation rate uses only accepted
+  legacy-flow assignments.
 - "Accepted by the mail server" is never described as delivered to an inbox.
 
 ## Acceptance examples
@@ -160,7 +208,7 @@ screenshots and historical evidence are not changed.
 
 ## Out of scope
 
-- The risk score (review finding 1).
+- Changing the risk weights (review finding 1). Revision 4 only discloses the score basis.
 - Recording each delivery attempt separately (see "Separate fix" above).
 - Keeping every quiz score, or adding an explicit lesson-completion event.
   These need new columns or events and are follow-ups only.
