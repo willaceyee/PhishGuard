@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from app.extensions import db
-from app.models import TrackingEvent, utc_now
+from app.models import LEGACY_FLOW, Campaign, TrackingEvent, utc_now
 
 def create_dashboard_campaign(client, auth_headers):
     users = []
@@ -39,6 +39,9 @@ def create_dashboard_campaign(client, auth_headers):
         headers=auth_headers,
         json={"user_ids": [user["user_id"] for user in users]},
     ).get_json()["recipients"]
+    # This dashboard example uses the legacy practice-page flow.
+    db.session.get(Campaign, campaign["campaign_id"]).participant_flow = LEGACY_FLOW
+    db.session.commit()
     return campaign, recipients
 
 

@@ -183,6 +183,7 @@ label { color: var(--text-2); font-size: .85rem; font-weight: 600; }
 .bar-value.inside { position: static; transform: none; padding-right: .6rem; color: #0a1120; }
 .bar-assigned .bar-value.inside { color: #fff; }
 .bar-share { color: var(--muted); font-size: .82rem; text-align: right; font-variant-numeric: tabular-nums; }
+.bar-track.bar-na { display: flex; align-items: center; padding-left: .7rem; border-left-style: dashed; color: var(--muted); font-size: .86rem; font-style: italic; }
 .bar-axis { margin-top: -.4rem; }
 .bar-axis .bar-track { height: 18px; border-left-color: transparent; }
 .bar-tick { position: absolute; top: 0; transform: translateX(-50%); color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; }

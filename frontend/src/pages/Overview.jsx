@@ -13,6 +13,9 @@ const bandLabel = Object.fromEntries(BANDS)
 
 const share = (part, whole) => (whole ? Math.round((part / whole) * 100) : null)
 const plural = (count, word, pluralWord = `${word}s`) => `${count} ${count === 1 ? word : pluralWord}`
+const LEGACY_FLOW = 'legacy_continuation'
+const AWARENESS_FLOW = 'immediate_awareness'
+const FLOW_LABELS = { [LEGACY_FLOW]: 'Legacy practice page', [AWARENESS_FLOW]: 'Immediate awareness page' }
 
 function Kpi({ icon, label, value, total, scope }) {
   return (
@@ -41,6 +44,18 @@ function arcPath(cx, cy, outer, inner, start, end) {
   const [x3, y3] = point(inner, end)
   const [x4, y4] = point(inner, start)
   return `M${x1} ${y1}A${outer} ${outer} 0 ${large} 1 ${x2} ${y2}L${x3} ${y3}A${inner} ${inner} 0 ${large} 0 ${x4} ${y4}Z`
+}
+
+// Scores from the two flows have different maximums, so say how many come from each.
+function ScoreBasisNote({ users, method }) {
+  const awarenessOnly = users.filter((user) => user.score_basis === AWARENESS_FLOW).length
+  const mixed = users.filter((user) => user.score_basis === 'mixed').length
+  if (!awarenessOnly && !mixed) return null
+  return <p>
+    {awarenessOnly > 0 && <>{plural(awarenessOnly, 'person has', 'people have')} scores only from immediate-awareness campaigns, which have no submission component, so those scores cannot exceed {method?.immediate_awareness_maximum ?? 55}{method && method.immediate_awareness_maximum < method.high_threshold ? ' and cannot reach High' : ''}. </>}
+    {mixed > 0 && <>{plural(mixed, 'person’s score mixes', 'people’s scores mix')} both flows. </>}
+    Compare scores only within the same flow.
+  </p>
 }
 
 function RiskDistribution({ users, method }) {
@@ -93,7 +108,8 @@ function RiskDistribution({ users, method }) {
         </ul>
         <div className="risk-notes">
           {roundedTotal !== 100 && <p>Percentages rounded, so they total {roundedTotal}%.</p>}
-          {method && <p>Bands use each person’s mean risk score across their campaigns: High {method.high_threshold}–100, Medium {method.medium_threshold}–{method.high_threshold - 1}, Low 0–{method.medium_threshold - 1}. Points come from clicking the link, continuing on the practice page, incomplete training and quiz gaps.</p>}
+          {method && <p>Bands use each person’s mean risk score across their campaigns: High {method.high_threshold}–100, Medium {method.medium_threshold}–{method.high_threshold - 1}, Low 0–{method.medium_threshold - 1}. Points come from clicking the link, continuing on the practice page (legacy campaigns only), incomplete training and quiz gaps.</p>}
+          <ScoreBasisNote users={users} method={method} />
         </div>
       </>}
     </section>
@@ -181,6 +197,8 @@ function CampaignOutcomes({ campaigns, token }) {
   }
 
   const max = campaign.delivery.accepted
+  // Only the legacy practice page has a continuation step; elsewhere the row is not applicable, not 0%.
+  const noContinuation = campaign.continuation?.applicable === false
   const rows = [
     ['Accepted by the mail server', max, 'assigned'],
     ['Clicked', campaign.unique_clicked, 'clicked'],
@@ -192,7 +210,7 @@ function CampaignOutcomes({ campaigns, token }) {
   return (
     <section className="panel outcomes-panel" aria-labelledby="outcomes-heading">
       <div className="panel-heading">
-        <div><h2 id="outcomes-heading">{campaign.campaign_name}</h2><p className="panel-scope">Selected campaign · <span className="status-text">{campaign.status}</span></p></div>
+        <div><h2 id="outcomes-heading">{campaign.campaign_name}</h2><p className="panel-scope">Selected campaign · <span className="status-text">{campaign.status}</span>{FLOW_LABELS[campaign.participant_flow] && <> · {FLOW_LABELS[campaign.participant_flow]}</>}</p></div>
         {campaigns.length > 1 && <div className="campaign-select">
           <label htmlFor="overview-campaign">Campaign</label>
           <select id="overview-campaign" value={campaign.campaign_id} onChange={(event) => setSelectedId(Number(event.target.value))}>
@@ -203,8 +221,15 @@ function CampaignOutcomes({ campaigns, token }) {
       <DeliveryLine campaign={campaign} />
       {campaign.recipient_count === 0 ? <p className="empty-state">No recipients assigned to this campaign yet.</p>
         : max === 0 ? <p className="empty-state">No emails accepted by the mail server yet, so rates are unavailable.</p> : <>
-        <div className="bar-chart" role="img" aria-label={`${campaign.campaign_name}: ${rows.map(([label, value]) => `${label} ${value}`).join(', ')}, out of ${max} accepted emails`}>
+        <div className="bar-chart" role="img" aria-label={`${campaign.campaign_name}: ${rows.map(([label, value, tone]) => `${label} ${tone === 'submitted' && noContinuation ? 'not applicable' : value}`).join(', ')}, out of ${max} accepted emails`}>
           {rows.map(([label, value, tone]) => {
+            if (tone === 'submitted' && noContinuation) {
+              return <div className="bar-row" key={label} title={`${label}: not applicable, this campaign has no practice-page step`}>
+                <span className="bar-label">{label}</span>
+                <div className="bar-track bar-na">Not applicable: no practice-page step</div>
+                <span className="bar-share" />
+              </div>
+            }
             const width = (value / max) * 100
             const inside = width >= 80
             const percent = share(value, max)
@@ -224,7 +249,7 @@ function CampaignOutcomes({ campaigns, token }) {
             <span />
           </div>
         </div>
-        <p className="chart-note">Out of recipient assignments whose email the mail server accepted, counting only activity at or after acceptance. Accepted is not confirmed inbox delivery. A recorded click shows the link was requested; an email security scanner can produce the same record. Training is marked complete when the quiz is submitted.</p>
+        <p className="chart-note">Out of recipient assignments whose email the mail server accepted, counting only activity at or after acceptance. Accepted is not confirmed inbox delivery. A recorded click shows the link was requested; an email security scanner can produce the same record. Training is marked complete when the quiz is submitted; a recorded submission is activity, not proof that a person took the quiz, because automated tools can also submit forms.{noContinuation && ' This campaign uses the immediate awareness page, which has no practice-page step.'}</p>
       </>}
       <OutsideRates rates={campaign.outside_rates} />
       <QuizResults campaign={campaign} token={token} />
@@ -237,9 +262,11 @@ function personFacts(user) {
   const of = (count) => `${count} of ${user.campaigns_assessed}`
   return [
     user.clicked_campaigns ? ['cursor', `Clicked the link (${of(user.clicked_campaigns)})`] : ['info', 'No click recorded'],
-    user.submitted_campaigns > 0 && ['alert', `Continued on the practice page (${of(user.submitted_campaigns)})`],
+    user.submitted_campaigns > 0 && ['alert', `Continued on the practice page (${user.submitted_campaigns} of ${user.assessment_flows?.[LEGACY_FLOW] ?? user.campaigns_assessed} legacy)`],
     ['training', `Training completed ${of(user.completed_training)}`],
     ['quiz', user.average_quiz_percentage == null ? 'No quiz result' : `Quiz average ${user.average_quiz_percentage}%`],
+    user.score_basis === AWARENESS_FLOW && ['info', 'Awareness-page campaigns only: no submission component, maximum 55'],
+    user.score_basis === 'mixed' && ['info', 'Score mixes both flows: not directly comparable'],
   ].filter(Boolean)
 }
 
@@ -270,7 +297,7 @@ function CoachingPriorities({ users, method }) {
         </div>
         {method && <details className="method-note">
           <summary>How risk scores are calculated</summary>
-          <p>Per campaign: click {method.weights.clicked}, simulated submission {method.weights.submitted}, incomplete training {method.weights.training_incomplete}, and quiz gap up to {method.weights.quiz_gap_maximum} points. A person’s score is the mean across their campaigns. High is {method.high_threshold} or more; Medium is {method.medium_threshold}–{method.high_threshold - 1}.</p>
+          <p>Per campaign: click {method.weights.clicked}, simulated submission {method.weights.submitted} (legacy practice-page campaigns only), incomplete training {method.weights.training_incomplete}, and quiz gap up to {method.weights.quiz_gap_maximum} points. A person’s score is the mean across their campaigns. High is {method.high_threshold} or more; Medium is {method.medium_threshold}–{method.high_threshold - 1}.</p>
         </details>}
       </>}
     </section>

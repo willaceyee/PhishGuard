@@ -1,0 +1,33 @@
+{% extends "participant_base.html" %}
+{% block title %}Practice phishing email{% endblock %}
+{% block content %}
+      <p class="label">Authorized simulation</p>
+      <h1>You opened a link in a practice phishing email.</h1>
+      <p>The email was part of <strong>{{ campaign_name }}</strong>, a phishing simulation your organization approved. Opening the link does not by itself mean any of your data was taken, and this page will never ask for a password.</p>
+
+      <section class="card" aria-labelledby="real-heading">
+        <h2 id="real-heading">If this had been a real attack</h2>
+        <p class="lead-in">Opening a link is often the first step. The harm usually comes from what happens next, for example:</p>
+        <ul class="facts">
+          <li>a fake sign-in page that collects your password,</li>
+          <li>a download that installs harmful software, or</li>
+          <li>a request to pay an invoice or share private information.</li>
+        </ul>
+      </section>
+
+      <section class="card" aria-labelledby="checks-heading">
+        <h2 id="checks-heading">Quick checks before you trust a message</h2>
+        <ul class="checks">
+          <li><strong>Sender</strong>Look at the full email address, not just the display name.</li>
+          <li><strong>Link</strong>Hover over it, or press and hold on a phone, to see where it really goes. Check the domain is spelled exactly right.</li>
+          <li><strong>Request</strong>Be wary of urgency, unexpected attachments, and requests for passwords, codes or payment.</li>
+          <li><strong>Verify</strong>Use a saved bookmark or the official app, or contact the sender through a channel you already trust.</li>
+        </ul>
+      </section>
+
+      <div class="next">
+        <p>Next: a short lesson and a five-question quiz. It takes about five minutes.</p>
+        <a class="button" href="{{ url_for('training.training_page', token=token) }}">Continue to the lesson and quiz</a>
+      </div>
+      <p class="notice">PhishGuard records that this link was opened, and later whether the lesson is viewed and the quiz submitted. It does not record anything you type outside the quiz.</p>
+{% endblock %}

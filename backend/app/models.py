@@ -9,6 +9,14 @@ def utc_now():
     return datetime.now(timezone.utc)
 
 
+# What a recipient sees after following their link. Campaigns created before the
+# immediate awareness page keep the legacy practice page, so their records keep
+# their original meaning.
+LEGACY_FLOW = "legacy_continuation"
+AWARENESS_FLOW = "immediate_awareness"
+PARTICIPANT_FLOWS = (LEGACY_FLOW, AWARENESS_FLOW)
+
+
 class TimestampMixin:
     created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
 
@@ -130,6 +138,7 @@ class Campaign(TimestampMixin, db.Model):
     sending_profile_id = db.Column(
         db.Integer, db.ForeignKey("sending_profiles.profile_id")
     )
+    participant_flow = db.Column(db.String(40), default=AWARENESS_FLOW, nullable=False)
 
     template = db.relationship("EmailTemplate", lazy="joined")
     admin = db.relationship("Admin", lazy="joined")
@@ -148,6 +157,7 @@ class Campaign(TimestampMixin, db.Model):
                 self.scheduled_date.isoformat() if self.scheduled_date else None
             ),
             "status": self.status,
+            "participant_flow": self.participant_flow,
             "delivery_method": "gmail" if self.sending_profile_id is not None else "mailpit",
             "sending_profile": (
                 self.sending_profile.to_safe_dict() if self.sending_profile else None

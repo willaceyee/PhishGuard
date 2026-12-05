@@ -89,6 +89,20 @@ def create_app(config_object="config.Config"):
                 print(f"Added {table}.{column}.")
                 upgraded = True
 
+        # Existing campaigns used the practice page, so they are labelled legacy;
+        # the model default makes every new campaign use the awareness page.
+        columns = {item["name"] for item in inspect(db.engine).get_columns("campaigns")}
+        if "participant_flow" not in columns:
+            db.session.execute(
+                text(
+                    "ALTER TABLE campaigns ADD COLUMN participant_flow VARCHAR(40) "
+                    "NOT NULL DEFAULT 'legacy_continuation'"
+                )
+            )
+            db.session.commit()
+            print("Added campaigns.participant_flow (existing campaigns: legacy_continuation).")
+            upgraded = True
+
         if not upgraded:
             print("Database is already up to date.")
 

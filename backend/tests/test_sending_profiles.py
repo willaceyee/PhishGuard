@@ -940,5 +940,10 @@ def test_upgrade_db_preserves_legacy_rows_and_is_idempotent(app):
     assert db.session.execute(
         text("SELECT delivery_channel FROM tracking_events WHERE event_id = 1")
     ).scalar_one() is None
-    assert schema.get_columns("campaigns")[-1]["nullable"] is True
+    campaign_columns = {column["name"]: column for column in schema.get_columns("campaigns")}
+    assert campaign_columns["sending_profile_id"]["nullable"] is True
+    assert campaign_columns["participant_flow"]["nullable"] is False
+    assert db.session.execute(
+        text("SELECT participant_flow FROM campaigns WHERE campaign_id = 1")
+    ).scalar_one() == "legacy_continuation"
     assert schema.get_columns("tracking_events")[-1]["nullable"] is True
