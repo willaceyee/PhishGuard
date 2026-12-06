@@ -16,6 +16,9 @@ def create_app(config_object="config.Config"):
         values, report = resolve_secrets(os.environ, app.instance_path)
         app.config.update(values)
         app.config["SECRETS_REPORT"] = report
+        from app.login_limits import check_supported_database
+
+        check_supported_database(app.config["SQLALCHEMY_DATABASE_URI"])
         for line in report:
             if "WARNING" in line:
                 app.logger.warning(line)
@@ -64,7 +67,7 @@ def create_app(config_object="config.Config"):
     @app.cli.command("upgrade-db")
     def upgrade_db_command():
         """Apply the small built-in schema upgrades used by this project."""
-        from app.models import SendingProfile
+        from app.models import LoginAttempt, SendingProfile
 
         upgraded = False
         columns = {column["name"] for column in inspect(db.engine).get_columns("users")}
@@ -112,6 +115,11 @@ def create_app(config_object="config.Config"):
             )
             db.session.commit()
             print("Added campaigns.participant_flow (existing campaigns: legacy_continuation).")
+            upgraded = True
+
+        if not inspect(db.engine).has_table("login_attempts"):
+            LoginAttempt.__table__.create(bind=db.engine)
+            print("Created login_attempts (sign-in rate limiting).")
             upgraded = True
 
         if not upgraded:

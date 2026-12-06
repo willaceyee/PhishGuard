@@ -14,7 +14,8 @@ def test_recipient_pages_are_public(method, path):
 
 
 @pytest.mark.parametrize("method,path", [
-    ("POST", "/api/auth/login"), ("POST", "/api/auth/bootstrap"), ("GET", "/api/dashboard/overview"),
+    ("POST", "/api/auth/login"), ("POST", "/api/auth/bootstrap"), ("GET", "/api/auth/me"),
+    ("POST", "/api/auth/change-password"), ("GET", "/api/dashboard/overview"),
     ("GET", "/"), ("GET", "/static/x.css"), ("GET", "/console"), ("POST", f"/track/{TOKEN}"),
     ("GET", f"/track/{TOKEN}/../api"), ("GET", "/track/"), ("DELETE", f"/quiz/{TOKEN}"),
 ])

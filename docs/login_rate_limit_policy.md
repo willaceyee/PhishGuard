@@ -1,6 +1,6 @@
 # Login rate-limit policy (proposal, item 1, revision 2)
 
-Status: for review. Nothing here is implemented. It follows item 1 of `security_hardening_proposal.md`.
+Status: approved and implemented (`backend/app/login_limits.py`) for one `serve.py` process with a local SQLite file. It follows item 1 of `security_hardening_proposal.md`.
 
 Revision 2 changes:
 - Removed the 30-day exemption for previously successful addresses. An address doesn't identify a person
@@ -152,3 +152,19 @@ the retry time in seconds. It never logs emails, addresses, passwords, tokens or
 
 CAPTCHA, multi-factor sign-in, permanent lockout, email alerts, proxy or tunnel support for the admin
 dashboard, and multi-process or PostgreSQL concurrency.
+
+## Implementation notes (found while testing)
+
+- **In-flight attempts hold slots.** More than 5 simultaneous sign-ins for one account, or more than 20 from
+  one address, are refused with 429 even if the password is correct, until earlier attempts finish. These
+  blocks say `Retry-After: 1`, because the slots free within seconds.
+- **`Retry-After` comes from settled attempts only**: failures, plus reservations still `pending` after
+  30 seconds, which are treated as crash leftovers. A crash leftover keeps counting until it leaves the
+  15-minute window, and its row is deleted after 24 hours.
+- **Locked database.** The request waits up to SQLite's 5-second busy timeout. If the lock is still held, it
+  returns 503 with `Retry-After: 5`, `{"error": "Sign-in is temporarily unavailable. Try again shortly."}`,
+  and the password is not checked. A missing `login_attempts` table gives the same 503.
+- **Logging happens after the lock is released.** In testing, a server whose output pipe filled up stopped
+  while holding the reservation lock. Logging outside the lock prevents a slow log from stalling sign-ins.
+- **Startup refusals.** `create_app` refuses non-SQLite and in-memory databases outside tests. `serve.py`
+  refuses to start without the `login_attempts` table and says to back up the database and run `upgrade-db`.

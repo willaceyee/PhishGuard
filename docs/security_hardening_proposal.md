@@ -1,6 +1,6 @@
 # Security hardening proposal (before further public testing)
 
-Status: item 2 approved and implemented (`app/app_secrets.py`). Items 1 and 3 are proposals; each needs approval before work starts.
+Status: items 1 (`app/login_limits.py`, policy in `login_rate_limit_policy.md`) and 2 (`app/app_secrets.py`) are approved and implemented. Item 3 is a proposal and needs approval before work starts.
 
 ## Context
 

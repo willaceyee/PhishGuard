@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import create_access_token, get_jwt_identity, jwt_required
 
+from app import login_limits
 from app.extensions import db
 from app.models import Admin
 
@@ -36,11 +37,21 @@ def login():
     data = request.get_json(silent=True) or {}
     email = normalized_email(data.get("email"))
     password = str(data.get("password", ""))
-    admin = db.session.scalar(db.select(Admin).where(Admin.email == email))
+    account = ("account", login_limits.bucket_key("account", email))
+    address = ("address", login_limits.bucket_key("address", login_limits.address_value(request.remote_addr)))
+    try:
+        reservation = login_limits.reserve([account, address])
+    except login_limits.Blocked as blocked:
+        return login_limits.blocked_response(blocked.retry_after)
+    except login_limits.Unavailable:
+        return login_limits.unavailable_response()
 
+    admin = db.session.scalar(db.select(Admin).where(Admin.email == email))
     if admin is None or not admin.check_password(password):
+        login_limits.record_failure(reservation)
         return jsonify(error="Invalid email or password"), 401
 
+    login_limits.record_success(reservation, clear=[account])
     token = create_access_token(identity=str(admin.admin_id))
     return jsonify(access_token=token, admin=admin.to_dict())
 
@@ -64,8 +75,17 @@ def change_password():
     data = request.get_json(silent=True) or {}
     current_password = str(data.get("current_password", ""))
     new_password = str(data.get("new_password", ""))
+    bucket = ("admin", login_limits.bucket_key("admin", admin.admin_id))
+    try:
+        reservation = login_limits.reserve([bucket])
+    except login_limits.Blocked as blocked:
+        return login_limits.blocked_response(blocked.retry_after)
+    except login_limits.Unavailable:
+        return login_limits.unavailable_response()
     if not admin.check_password(current_password):
+        login_limits.record_failure(reservation)
         return jsonify(error="Current password is incorrect"), 401
+    login_limits.record_success(reservation, clear=[bucket])
     if len(new_password) < 12:
         return jsonify(error="New password must contain at least 12 characters"), 400
     if current_password == new_password:

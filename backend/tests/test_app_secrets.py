@@ -68,7 +68,7 @@ def test_app_uses_stored_keys_outside_tests(tmp_path, monkeypatch):
     init_secrets(tmp_path)
 
     class LiveConfig:
-        SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+        SQLALCHEMY_DATABASE_URI = f"sqlite:///{(tmp_path / 'live.db').as_posix()}"
         CORS_ORIGINS = ()
 
     monkeypatch.setattr("flask.Flask.auto_find_instance_path", lambda self: str(tmp_path))

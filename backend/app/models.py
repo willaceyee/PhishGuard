@@ -301,3 +301,17 @@ class QuizResult(TimestampMixin, db.Model):
             "percentage": self.percentage,
             "completed_at": self.completed_at.isoformat(),
         }
+
+
+class LoginAttempt(db.Model):
+    """One reserved or failed sign-in attempt per rate-limit bucket (see app/login_limits.py)."""
+
+    __tablename__ = "login_attempts"
+    __table_args__ = (db.Index("ix_login_attempts_bucket_key_time", "bucket", "key_hash", "created_at"),)
+
+    attempt_id = db.Column(db.Integer, primary_key=True)
+    reservation = db.Column(db.String(32), nullable=False, index=True)
+    bucket = db.Column(db.String(10), nullable=False)
+    key_hash = db.Column(db.String(64), nullable=False)  # HMAC of the email, address or admin id
+    state = db.Column(db.String(10), nullable=False)  # "pending" or "failed"
+    created_at = db.Column(db.Float, nullable=False)  # Unix seconds
