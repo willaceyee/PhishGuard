@@ -8,6 +8,8 @@ import pytest
 from app.analytics import outcome_metrics
 from app.extensions import db
 from app.models import (
+    AWARENESS_FLOW,
+    LEGACY_FLOW,
     Admin,
     Campaign,
     CampaignRecipient,
@@ -34,8 +36,9 @@ def make(app):
     db.session.flush()
     counter = iter(range(1000))
 
-    def campaign(*timelines, name="Metrics campaign", users=None):
-        item = Campaign(campaign_name=name, template=template, admin=admin)
+    # The definition examples were written for the legacy practice-page flow.
+    def campaign(*timelines, name="Metrics campaign", users=None, flow=LEGACY_FLOW):
+        item = Campaign(campaign_name=name, template=template, admin=admin, participant_flow=flow)
         db.session.add(item)
         recipients = []
         for index, events in enumerate(timelines):

@@ -10,8 +10,8 @@ import pytest
 from app import create_app, email_delivery
 from app.extensions import db
 from app.models import (
-    Admin, Campaign, CampaignRecipient, EmailTemplate, SendingProfile, TrackingEvent,
-    User, utc_now,
+    LEGACY_FLOW, Admin, Campaign, CampaignRecipient, EmailTemplate, SendingProfile,
+    TrackingEvent, User, utc_now,
 )
 from app.sending_profiles import decrypt_app_password, encrypt_app_password
 from config import TestConfig as BackendTestConfig
@@ -88,6 +88,8 @@ def add_gmail_recipient(campaign, index, approved=True):
 
 def test_tracking_flow_records_events_without_credentials(client, auth_headers, app):
     user, campaign = create_campaign_with_user(client, auth_headers)
+    db.session.get(Campaign, campaign["campaign_id"]).participant_flow = LEGACY_FLOW
+    db.session.commit()
     response = client.post(
         f"/api/campaigns/{campaign['campaign_id']}/recipients",
         headers=auth_headers,

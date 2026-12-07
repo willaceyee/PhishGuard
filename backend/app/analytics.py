@@ -4,7 +4,7 @@ from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required
 
 from app.extensions import db
-from app.models import Campaign, CampaignRecipient, User
+from app.models import AWARENESS_FLOW, LEGACY_FLOW, Campaign, CampaignRecipient, User
 
 
 analytics = Blueprint("analytics", __name__, url_prefix="/api/dashboard")
@@ -15,14 +15,25 @@ def percentage(numerator, denominator):
     return round((numerator / denominator) * 100, 1) if denominator else None
 
 
+RISK_WEIGHTS = {"clicked": 25, "submitted": 45, "training_incomplete": 20, "quiz_gap_maximum": 10}
+
+
 def recipient_event_types(recipient):
     return {event.event_type for event in recipient.events}
 
 
+def continuation_applies(recipient):
+    """Only the legacy practice page has a continuation (form submission) step."""
+    return recipient.campaign.participant_flow == LEGACY_FLOW
+
+
 def recipient_risk(recipient):
     event_types = recipient_event_types(recipient)
+    applies = continuation_applies(recipient)
     clicked = "link_clicked" in event_types
-    submitted = "form_submitted" in event_types
+    # Weights are unchanged. Immediate-awareness assignments have no submission
+    # step, so that component is not applicable (0 points), never "passed".
+    submitted = applies and "form_submitted" in event_types
     training_completed = bool(
         recipient.training_result and recipient.training_result.completed
     )
@@ -33,28 +44,30 @@ def recipient_risk(recipient):
     factors = [
         {
             "factor": "Clicked simulation link",
-            "points": 25 if clicked else 0,
+            "points": RISK_WEIGHTS["clicked"] if clicked else 0,
             "triggered": clicked,
         },
         {
             "factor": "Submitted simulated form",
-            "points": 45 if submitted else 0,
+            "points": RISK_WEIGHTS["submitted"] if submitted else 0,
             "triggered": submitted,
+            "applicable": applies,
         },
         {
             "factor": "Training incomplete",
-            "points": 20 if not training_completed else 0,
+            "points": RISK_WEIGHTS["training_incomplete"] if not training_completed else 0,
             "triggered": not training_completed,
         },
         {
             "factor": "Quiz knowledge gap",
-            "points": 10 if quiz_percentage is None else round((100 - quiz_percentage) * 0.1),
+            "points": RISK_WEIGHTS["quiz_gap_maximum"] if quiz_percentage is None else round((100 - quiz_percentage) * 0.1),
             "triggered": quiz_percentage is None or quiz_percentage < 100,
         },
     ]
     score = min(sum(factor["points"] for factor in factors), 100)
     band = "high" if score >= 60 else "medium" if score >= 30 else "low"
     return {
+        "flow": recipient.campaign.participant_flow,
         "score": score,
         "band": band,
         "clicked": clicked,
@@ -89,6 +102,7 @@ def assignment_outcomes(recipient):
         delivery = "delivery_issue"
     else:
         delivery = "not_sent"
+    applies = continuation_applies(recipient)
     untimed_training = bool(
         (recipient.training_result and recipient.training_result.completed)
         or recipient.quiz_result
@@ -96,6 +110,8 @@ def assignment_outcomes(recipient):
 
     outcomes = {}
     for name, event_type in OUTCOME_EVENTS.items():
+        if name == "submitted" and not applies:
+            continue
         seen = times[event_type]
         if not seen and not (name == "training_completed" and untimed_training):
             continue
@@ -113,6 +129,7 @@ def assignment_outcomes(recipient):
 
     return {
         "delivery": delivery,
+        "continuation_applies": applies,
         "acceptance_records": len(times["email_delivered"]),
         "delivery_issue_records": len(times["email_failed"]),
         "outcomes": outcomes,
@@ -131,6 +148,10 @@ def outcome_metrics(recipients):
 
     clicked = count("clicked", "after")
     submitted = count("submitted", "after")
+    # Continuation is only measured where the flow has that step (legacy campaigns).
+    continuation_accepted = sum(
+        row["delivery"] == "accepted" and row["continuation_applies"] for row in rows
+    )
     completed = count("training_completed", "after")
     quiz_percentages = [
         row["quiz_percentage"]
@@ -150,7 +171,11 @@ def outcome_metrics(recipients):
         "unique_submitted": submitted,
         "training_completed": completed,
         "click_through_rate": percentage(clicked, accepted),
-        "submission_rate": percentage(submitted, accepted),
+        "submission_rate": percentage(submitted, continuation_accepted),
+        "continuation": {
+            "applicable": any(row["continuation_applies"] for row in rows),
+            "accepted": continuation_accepted,
+        },
         "training_completion_rate": percentage(completed, accepted),
         "quiz_responses": len(quiz_percentages),
         "average_quiz_percentage": (
@@ -170,6 +195,7 @@ def campaign_metrics(campaign):
         "campaign_id": campaign.campaign_id,
         "campaign_name": campaign.campaign_name,
         "status": campaign.status,
+        "participant_flow": campaign.participant_flow,
         "recipient_count": len(campaign.recipients),
         **outcome_metrics(campaign.recipients),
     }
@@ -186,6 +212,9 @@ def aggregate_user_risks(recipients):
     results = []
     for user in users:
         assessments = by_user[user.user_id]
+        flows = {flow: sum(item["flow"] == flow for item in assessments) for flow in (LEGACY_FLOW, AWARENESS_FLOW)}
+        # Scores from the two flows have different maximums, so say which one a score comes from.
+        basis = "mixed" if all(flows.values()) else (LEGACY_FLOW if flows[LEGACY_FLOW] else AWARENESS_FLOW)
         score = round(sum(item["score"] for item in assessments) / len(assessments))
         band = "high" if score >= 60 else "medium" if score >= 30 else "low"
         results.append(
@@ -197,6 +226,8 @@ def aggregate_user_risks(recipients):
                 "risk_score": score,
                 "risk_band": band,
                 "campaigns_assessed": len(assessments),
+                "assessment_flows": flows,
+                "score_basis": basis,
                 "clicked_campaigns": sum(item["clicked"] for item in assessments),
                 "submitted_campaigns": sum(item["submitted"] for item in assessments),
                 "completed_training": sum(
@@ -239,17 +270,19 @@ def overview():
             "people_assigned": len({recipient.user_id for recipient in recipients}),
             **outcome_metrics(recipients),
             "high_risk_users": sum(item["risk_band"] == "high" for item in user_risks),
+            "risk_score_bases": {
+                basis: sum(item["score_basis"] == basis for item in user_risks)
+                for basis in (LEGACY_FLOW, AWARENESS_FLOW, "mixed")
+            },
         },
         campaigns=campaign_rows,
         user_risks=user_risks,
         risk_method={
             "high_threshold": 60,
             "medium_threshold": 30,
-            "weights": {
-                "clicked": 25,
-                "submitted": 45,
-                "training_incomplete": 20,
-                "quiz_gap_maximum": 10,
-            },
+            "weights": RISK_WEIGHTS,
+            "submission_applies_to": LEGACY_FLOW,
+            # Without the submission component a score cannot exceed this.
+            "immediate_awareness_maximum": 100 - RISK_WEIGHTS["submitted"],
         },
     )

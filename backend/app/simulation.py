@@ -5,7 +5,7 @@ from flask_jwt_extended import jwt_required
 
 from app.extensions import db
 from app.email_delivery import delivery_preview, send_campaign, tracking_url
-from app.models import Campaign, CampaignRecipient, TrackingEvent, User
+from app.models import LEGACY_FLOW, Campaign, CampaignRecipient, TrackingEvent, User
 
 
 simulation = Blueprint("simulation", __name__)
@@ -168,7 +168,13 @@ def landing_page(token):
     if recipient is None:
         return render_template("simulation_expired.html"), 404
     record_event(recipient, "landing_viewed")
-    return render_template("simulation_landing.html", token=token)
+    if recipient.campaign.participant_flow == LEGACY_FLOW:
+        return render_template("simulation_landing.html", token=token)
+    return render_template(
+        "simulation_awareness.html",
+        token=token,
+        campaign_name=recipient.campaign.campaign_name,
+    )
 
 
 @simulation.post("/simulation/<token>/submit")
@@ -177,6 +183,7 @@ def simulated_submit(token):
     if recipient is None:
         return render_template("simulation_expired.html"), 404
 
-    # Deliberately do not inspect or retain any submitted field values.
+    # Kept for legacy-flow pages and links. Deliberately do not inspect or retain
+    # any submitted field values.
     record_event(recipient, "form_submitted")
     return redirect(url_for("training.training_page", token=token))

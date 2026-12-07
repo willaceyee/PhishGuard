@@ -90,6 +90,36 @@ describe('Awareness overview', () => {
     expect(getCampaignQuizResults).toHaveBeenCalledWith('t', 1)
   })
 
+  it('shows continuation as not applicable for immediate-awareness campaigns', async () => {
+    const awareness = campaign({ participant_flow: 'immediate_awareness', unique_submitted: 0, submission_rate: null, continuation: { applicable: false, accepted: 0 } })
+    render(<Overview data={data({ campaigns: [awareness] })} token="t" />)
+    expect(barRow('Continued on the practice page')).toHaveTextContent('Not applicable')
+    expect(barRow('Continued on the practice page')).not.toHaveTextContent('0%')
+    expect(screen.getByText(/Immediate awareness page/)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Continued on the practice page not applicable/ })).toBeInTheDocument()
+    expect(screen.getByText(/not proof that a person took the quiz/)).toBeInTheDocument()
+    await screen.findByText('5/5')
+  })
+
+  it('labels legacy campaigns and keeps their continuation rate', async () => {
+    render(<Overview data={data({ campaigns: [campaign({ participant_flow: 'legacy_continuation', continuation: { applicable: true, accepted: 3 } })] })} token="t" />)
+    expect(screen.getByText(/Legacy practice page/)).toBeInTheDocument()
+    expect(barRow('Continued on the practice page')).toHaveTextContent('133%')
+    await screen.findByText('5/5')
+  })
+
+  it('discloses that awareness-only and mixed scores are not comparable', async () => {
+    const method = { high_threshold: 60, medium_threshold: 30, immediate_awareness_maximum: 55, weights: { clicked: 25, submitted: 45, training_incomplete: 20, quiz_gap_maximum: 10 } }
+    render(<Overview data={data({ risk_method: method, user_risks: [
+      user({ score_basis: 'immediate_awareness', risk_score: 55, risk_band: 'medium' }),
+      user({ user_id: 2, name: 'Priya Shah', score_basis: 'mixed' }),
+    ] })} token="t" />)
+    expect(screen.getByText(/1 person has scores only from immediate-awareness campaigns.*cannot exceed 55 and cannot reach High/)).toBeInTheDocument()
+    expect(screen.getByText(/1 person’s score mixes both flows/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Compare scores only within the same flow/).length).toBeGreaterThan(0)
+    await screen.findByText('5/5')
+  })
+
   it('lists coaching priorities by risk score with band labels', async () => {
     render(<Overview data={data()} token="t" />)
     const list = screen.getByRole('heading', { name: 'Coaching priorities' }).closest('section').querySelector('ol')
